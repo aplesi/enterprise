@@ -7,8 +7,10 @@ const LISTING_COLUMNS = `slug, judul, ringkasan, gambar, kategori, tags, penulis
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
-    const limit = Math.min(parseInt(searchParams.get('limit') || '20'), 500)
-    const offset = parseInt(searchParams.get('offset') || '0')
+    const parsedLimit = Number.parseInt(searchParams.get('limit') || '20', 10)
+    const parsedOffset = Number.parseInt(searchParams.get('offset') || '0', 10)
+    const limit = Math.min(Math.max(1, Number.isFinite(parsedLimit) ? parsedLimit : 20), 500)
+    const offset = Math.max(0, Number.isFinite(parsedOffset) ? parsedOffset : 0)
     const kategori = searchParams.get('kategori') || ''
     const search = searchParams.get('search') || ''
     const status = searchParams.get('status') || ''
@@ -53,7 +55,7 @@ export async function GET(request: NextRequest) {
       judul: row.judul,
       ringkasan: row.ringkasan || '',
       gambar: row.gambar || '/images/og-default.png',
-      kategori: row.kategori || 'Budidaya',
+      kategori: row.kategori || 'Tips & Trik',
       penulis: row.penulis || 'Tim Redaksi APLESI',
       tanggal: row.tanggal || '',
       status: row.status || 'draft',

@@ -16,8 +16,10 @@ export async function GET(req: NextRequest) {
     }
 
     // GET /api/generate/log?limit=20&offset=0&status=success — daftar log
-    const limit = parseInt(searchParams.get('limit') || '20', 10)
-    const offset = parseInt(searchParams.get('offset') || '0', 10)
+    const parsedLimit = Number.parseInt(searchParams.get('limit') || '20', 10)
+    const parsedOffset = Number.parseInt(searchParams.get('offset') || '0', 10)
+    const limit = Math.min(Math.max(1, Number.isFinite(parsedLimit) ? parsedLimit : 20), 200)
+    const offset = Math.max(0, Number.isFinite(parsedOffset) ? parsedOffset : 0)
     const status = searchParams.get('status') || undefined
 
     const data = await getGenerateLogs({ limit, offset, status })

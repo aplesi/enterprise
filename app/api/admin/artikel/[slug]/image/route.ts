@@ -26,7 +26,15 @@ export async function POST(
 ) {
   try {
     const { slug } = await params
-    const body = (await request.json()) as RegenerateImageBody
+    let body: RegenerateImageBody
+    try {
+      body = (await request.json()) as RegenerateImageBody
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'Format JSON permintaan tidak valid' },
+        { status: 400 }
+      )
+    }
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
 
     if (!prompt) {

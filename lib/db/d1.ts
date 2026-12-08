@@ -56,14 +56,27 @@ export async function query<T = Record<string, unknown>>(
   const { accountId, apiToken, databaseId } = getConfig()
   const url = `${D1_API_BASE}/${accountId}/d1/database/${databaseId}/query`
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ sql, params }),
-  })
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 15_000)
+
+  let res: Response
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ sql, params }),
+      signal: controller.signal,
+    })
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err)
+    console.warn(`[D1] Koneksi/timeout gagal: ${msg}`)
+    return { results: [], success: false }
+  } finally {
+    clearTimeout(timer)
+  }
 
   if (!res.ok) {
     const errorText = await res.text()

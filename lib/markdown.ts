@@ -58,8 +58,12 @@ export function renderMarkdown(markdown: string): string {
     const groupHtml = transformCalloutBlockquotes(marked.parser(tokenList))
     
     if (firstToken && firstToken.type === 'heading' && firstToken.depth === 2) {
-      // Hilangkan karakter khusus untuk membuat id yang valid
-      const id = firstToken.text.toLowerCase().replace(/[^\w]+/g, '-')
+      // Hilangkan karakter khusus serta dash berlebih di awal/akhir untuk membuat id yang valid
+      const id =
+        firstToken.text
+          .toLowerCase()
+          .replace(/[^\w]+/g, '-')
+          .replace(/^-+|-+$/g, '') || 'bagian'
       finalHtml += `<section id="${id}">\n${groupHtml}</section>\n`
     } else {
       finalHtml += groupHtml

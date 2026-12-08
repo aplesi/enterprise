@@ -10,7 +10,7 @@ import { getContextualAquacultureFallback } from '@/lib/ai/cloudflare-image'
 import { notifySearchEngines } from '@/lib/seo/indexer'
 import { sanitizeLatexMath } from '@/lib/ai/skills/article-writer-skill'
 import { truncateAtWordBoundary } from '@/lib/ai/groq'
-import { cariKategoriByNama } from '@/config/kategori'
+import { cariKategoriByNama, cariKategoriBySlug, KATEGORI_LIST } from '@/config/kategori'
 import { slugifyPenulis } from '@/config/penulis'
 import type { GenerateArtikelResponse } from '@/types'
 
@@ -33,11 +33,33 @@ function safeRevalidate(paths: string[]): void {
 
 export async function POST(req: NextRequest) {
   try {
-    const { artikel, kategori, penulis, status }: PublishArtikelRequest = await req.json()
+    let payload: PublishArtikelRequest
+    try {
+      payload = (await req.json()) as PublishArtikelRequest
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'Format JSON permintaan tidak valid' },
+        { status: 400 }
+      )
+    }
+
+    const { artikel, kategori, penulis, status } = payload
 
     if (!artikel?.judul || !artikel?.slug || !artikel?.konten) {
       return NextResponse.json(
         { success: false, error: 'Data artikel tidak lengkap' },
+        { status: 400 }
+      )
+    }
+
+    const katInfo = cariKategoriByNama(kategori) || cariKategoriBySlug(kategori)
+    if (!katInfo) {
+      const daftarValid = KATEGORI_LIST.map((k) => k.nama).join(', ')
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Kategori tidak valid. Pilih salah satu: ${daftarValid}`,
+        },
         { status: 400 }
       )
     }
@@ -70,7 +92,7 @@ export async function POST(req: NextRequest) {
       konten: cleanKonten,
       kontenHtml,
       gambar: finalImage,
-      kategori,
+      kategori: katInfo.nama,
       tags: artikel.tags,
       penulis: finalPenulis,
       tanggal,
@@ -81,7 +103,6 @@ export async function POST(req: NextRequest) {
     })
 
     // 2. Revalidate halaman terkait agar konten langsung segar
-    const katInfo = cariKategoriByNama(kategori)
     const paths = [
       '/',
       '/artikel',
@@ -89,8 +110,8 @@ export async function POST(req: NextRequest) {
       `/penulis/${slugifyPenulis(finalPenulis)}`,
       '/sitemap.xml',
       '/rss.xml',
+      `/kategori/${katInfo.slug}`,
     ]
-    if (katInfo) paths.push(`/kategori/${katInfo.slug}`)
     safeRevalidate(paths)
 
     // 3. Ping mesin pencari HANYA bila artikel benar-benar berstatus published

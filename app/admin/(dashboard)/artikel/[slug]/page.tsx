@@ -97,7 +97,7 @@ export default function EditArtikelPage({
   useEffect(() => {
     async function fetchArticle() {
       try {
-        const res = await fetch(`/api/admin/artikel/${slug}`)
+        const res = await fetch(`/api/admin/artikel/${encodeURIComponent(slug)}`)
         const data = (await res.json()) as ArticleDetailApiResponse
 
         if (data.success && data.data) {
@@ -168,7 +168,7 @@ export default function EditArtikelPage({
         tags: tagsArray,
       }
 
-      const res = await fetch(`/api/admin/artikel/${slug}`, {
+      const res = await fetch(`/api/admin/artikel/${encodeURIComponent(slug)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -222,7 +222,7 @@ export default function EditArtikelPage({
     setGeneratingAiImage(true)
     setAiImageMsg(null)
     try {
-      const res = await fetch(`/api/admin/artikel/${slug}/image`, {
+      const res = await fetch(`/api/admin/artikel/${encodeURIComponent(slug)}/image`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt: promptToUse }),

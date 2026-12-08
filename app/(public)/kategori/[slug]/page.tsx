@@ -9,7 +9,7 @@ import { formatTanggal } from '@/lib/utils'
 import { KATEGORI_LIST } from '@/config/kategori'
 
 export const revalidate = 300 // cache 5 menit
-export const dynamicParams = false // Slug kategori di luar daftar resmi langsung HTTP 404 (cegah Soft-404)
+export const dynamicParams = true // Render dinamis di Cloudflare Worker; slug invalid tetap return HTTP 404 via notFound()
 
 
 const KATEGORI_INFO: Record<string, { nama: string; deskripsi: string; icon: string }> = Object.fromEntries(

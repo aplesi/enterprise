@@ -5,6 +5,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { searchArtikel } from '@/lib/db/artikel'
 import { formatTanggal } from '@/lib/utils'
+import { CariSearchBar } from '@/components/blog/CariSearchBar'
 
 
 export const metadata: Metadata = {
@@ -30,21 +31,7 @@ export default async function CariPage({
         <h1 className="text-xl font-semibold text-gray-900 mb-4">
           {query ? `Hasil pencarian: "${query}"` : 'Cari Artikel'}
         </h1>
-        <form action="/cari" method="GET">
-          <div className="flex gap-2">
-            <input
-              type="search"
-              name="q"
-              defaultValue={query}
-              placeholder="Cari artikel budidaya ikan..."
-              className="flex-1 text-sm py-2.5 px-4 border border-gray-300 rounded-xl bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors"
-              autoFocus
-            />
-            <button type="submit" className="px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-xl transition-colors">
-              🔍 Cari
-            </button>
-          </div>
-        </form>
+        <CariSearchBar initialQuery={query} />
       </div>
 
       {/* Hasil */}
@@ -144,12 +131,12 @@ export default async function CariPage({
 // Highlight kata yang dicari dalam teks
 function highlight(text: string, query: string): React.ReactNode {
   if (!query) return text
-  const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi')
-  const parts = text.split(regex)
+  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const parts = text.split(new RegExp(`(${escaped})`, 'gi'))
   return (
     <>
       {parts.map((part, i) =>
-        regex.test(part) ? (
+        i % 2 === 1 ? (
           <mark key={i} className="bg-yellow-100 text-yellow-800 rounded px-0.5">
             {part}
           </mark>

@@ -67,7 +67,15 @@ export async function PUT(
 ) {
   try {
     const { slug } = await params
-    const body = (await request.json()) as UpdateArtikelBody
+    let body: UpdateArtikelBody
+    try {
+      body = (await request.json()) as UpdateArtikelBody
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'Format JSON permintaan tidak valid' },
+        { status: 400 }
+      )
+    }
 
     const artikelLama = await getArtikelBySlug(slug, { includeDrafts: true })
     if (!artikelLama) {

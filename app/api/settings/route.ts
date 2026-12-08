@@ -40,13 +40,23 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const body: Record<string, string> = await req.json()
+    let body: Record<string, unknown>
+    try {
+      body = (await req.json()) as Record<string, unknown>
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'Format JSON pengaturan tidak valid' },
+        { status: 400 }
+      )
+    }
+
     let skippedLocalRouterUrl = false
 
     await Promise.all(
       Object.entries(body)
-        .filter(([key]) => ALLOWED_KEYS.includes(key))
-        .map(([key, value]) => {
+        .filter(([key, value]) => ALLOWED_KEYS.includes(key) && value !== undefined && value !== null && typeof value !== 'object')
+        .map(([key, rawValue]) => {
+          const value = String(rawValue)
           // Cegah URL localhost menimpa KV production saat dev lokal
           if (process.env.NODE_ENV === 'development' && key === 'IMAGE_ROUTER_URL' && isLocalDevUrl(value)) {
             skippedLocalRouterUrl = true
