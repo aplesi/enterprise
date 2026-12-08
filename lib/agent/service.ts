@@ -122,6 +122,36 @@ export interface AgentUploadDraftImageResult {
   adminEditUrl: string
 }
 
+export interface AgentUploadArticleMediaInput {
+  buffer?: ArrayBuffer
+  dataUrl?: string
+  imageUrl?: string
+  mimeType?: string
+  label?: string
+}
+
+export interface AgentUploadArticleMediaResult {
+  url: string
+  publicId: string
+  width?: number
+  height?: number
+  markdownSnippet: string
+}
+
+export interface AgentUpdateDraftResult {
+  slug: string
+  judul: string
+  kategori: string
+  penulis: string
+  status: 'draft'
+  waktuBaca: number
+  wordCount: number
+  qualityScore?: number
+  qualityStatus?: 'PASS' | 'WARNING' | 'FAIL'
+  updatedFields: string[]
+  adminEditUrl: string
+}
+
 const agentDraftSchema = z.object({
   judul: z
     .string({ required_error: 'Judul artikel wajib diisi.' })
@@ -805,6 +835,30 @@ async function fetchExternalHttpsImage(
   }
 }
 
+async function resolveValidatedImageInput(input: {
+  buffer?: ArrayBuffer
+  dataUrl?: string
+  imageUrl?: string
+  mimeType?: string
+}): Promise<{ bytes: Uint8Array; mimeType: string }> {
+  if (input.buffer !== undefined) {
+    const resolvedMime = normalizeMimeType(input.mimeType)
+    assertAllowedImageMime(resolvedMime)
+    assertValidImageSize(input.buffer.byteLength)
+    return { bytes: new Uint8Array(input.buffer), mimeType: resolvedMime }
+  }
+  if (input.dataUrl?.trim()) {
+    return parseImageDataUrl(input.dataUrl)
+  }
+  if (input.imageUrl?.trim()) {
+    return fetchExternalHttpsImage(input.imageUrl)
+  }
+  throw new AgentServiceError(
+    'Wajib menyertakan file gambar (multipart), dataUrl (base64), atau imageUrl (HTTPS).',
+    400
+  )
+}
+
 /**
  * Mengunggah gambar buatan agen (multipart ArrayBuffer, base64 dataUrl, atau HTTPS imageUrl)
  * langsung ke Cloudinary lalu memasangkannya pada kolom `gambar` artikel draft di Cloudflare D1.
@@ -830,28 +884,7 @@ export async function agentUploadDraftImage(
     )
   }
 
-  let bytes: Uint8Array
-  let resolvedMime: string
-
-  if (input.buffer !== undefined) {
-    resolvedMime = normalizeMimeType(input.mimeType)
-    assertAllowedImageMime(resolvedMime)
-    assertValidImageSize(input.buffer.byteLength)
-    bytes = new Uint8Array(input.buffer)
-  } else if (input.dataUrl?.trim()) {
-    const parsed = parseImageDataUrl(input.dataUrl)
-    bytes = parsed.bytes
-    resolvedMime = parsed.mimeType
-  } else if (input.imageUrl?.trim()) {
-    const fetched = await fetchExternalHttpsImage(input.imageUrl)
-    bytes = fetched.bytes
-    resolvedMime = fetched.mimeType
-  } else {
-    throw new AgentServiceError(
-      'Wajib menyertakan file gambar (multipart), dataUrl (base64), atau imageUrl (HTTPS).',
-      400
-    )
-  }
+  const { bytes, mimeType: resolvedMime } = await resolveValidatedImageInput(input)
 
   const cloudinaryConfig = await getCloudinaryConfig()
   const publicId = `${artikel.slug}-${Date.now()}`
@@ -888,5 +921,268 @@ export async function agentUploadDraftImage(
     source: 'agent-upload',
     status: 'draft',
     adminEditUrl: `/admin/artikel/${artikel.slug}`,
+  }
+}
+
+function sanitizeMarkdownAltText(rawLabel: string | undefined): string {
+  const cleaned = (rawLabel || '')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/[\[\]]/g, '')
+    .trim()
+  return cleaned || 'Ilustrasi langkah budidaya perikanan APLESI'
+}
+
+/**
+ * Mengunggah gambar inline tutorial ke Cloudinary untuk disisipkan di dalam isi Markdown artikel
+ * TANPA menimpa kolom `gambar` (cover) pada draft mana pun.
+ */
+export async function agentUploadArticleMedia(
+  input: AgentUploadArticleMediaInput
+): Promise<AgentUploadArticleMediaResult> {
+  const { bytes, mimeType: resolvedMime } = await resolveValidatedImageInput(input)
+
+  const cleanLabel =
+    slugify(input.label?.trim() || 'ilustrasi', {
+      lower: true,
+      strict: true,
+      locale: 'id',
+    }).slice(0, 48) || 'ilustrasi'
+
+  const cloudinaryConfig = await getCloudinaryConfig()
+  const publicId = `inline-${cleanLabel}-${Date.now()}`
+
+  let uploadRes: Awaited<ReturnType<typeof uploadImageToCloudinary>>
+  try {
+    uploadRes = await uploadImageToCloudinary(bytes, {
+      folder: cloudinaryConfig.folder,
+      publicId,
+      mimeType: resolvedMime,
+    })
+  } catch (err: unknown) {
+    const msg =
+      err instanceof Error
+        ? err.message
+        : 'Gagal mengunggah media artikel ke Cloudinary.'
+    throw new AgentServiceError(msg, 502)
+  }
+
+  const altText = sanitizeMarkdownAltText(input.label)
+  return {
+    url: uploadRes.url,
+    publicId: uploadRes.publicId,
+    width: uploadRes.width,
+    height: uploadRes.height,
+    markdownSnippet: `![${altText}](${uploadRes.url})`,
+  }
+}
+
+const agentUpdateDraftSchema = z.object({
+  judul: z
+    .string()
+    .trim()
+    .min(10, 'Judul artikel minimal 10 karakter.')
+    .max(180, 'Judul artikel maksimal 180 karakter.')
+    .optional(),
+  konten: z
+    .string()
+    .trim()
+    .min(200, 'Konten artikel terlalu pendek.')
+    .optional(),
+  ringkasan: z.string().trim().max(400).optional(),
+  kategori: z.string().trim().min(2, 'Kategori artikel tidak valid.').optional(),
+  tags: z
+    .array(z.string().trim().min(1).max(50))
+    .max(10, 'Maksimal 10 tag diperbolehkan.')
+    .optional(),
+  penulis: z.string().trim().max(80).optional(),
+  seoTitle: z.string().trim().max(120).optional(),
+  seoDesc: z.string().trim().max(260).optional(),
+})
+
+/**
+ * Merevisi draft artikel yang sudah ada di Cloudflare D1.
+ * KETAT:
+ * - Hanya izinkan artikel berstatus `draft` (tolak `published` dengan HTTP 403, tidak ada -> 404).
+ * - Bila `kategori` diubah, wajib cocok dengan `KATEGORI_LIST`.
+ * - Bila `konten` diubah, wajib lolos quality gate (>= 800 kata & evaluateMarkdown() >= 80),
+ *   pre-render `kontenHtml`, dan hitung ulang `waktuBaca`.
+ * - Hard-lock `status: 'draft'` (tidak pernah mengubah status menjadi `published`).
+ */
+export async function agentUpdateDraft(
+  slug: string,
+  rawInput: unknown
+): Promise<AgentUpdateDraftResult> {
+  const cleanSlug = slug.trim()
+  if (!cleanSlug) {
+    throw new AgentServiceError('Parameter slug artikel wajib diisi.', 400)
+  }
+
+  const existing = await getArtikelBySlug(cleanSlug, { includeDrafts: true })
+  if (!existing) {
+    throw new AgentServiceError(`Artikel dengan slug "${cleanSlug}" tidak ditemukan.`, 404)
+  }
+
+  if (existing.status !== 'draft') {
+    throw new AgentServiceError(
+      'Revisi artikel melalui agen hanya diizinkan untuk artikel berstatus draft. Artikel yang sudah terbit harus dikelola melalui panel admin.',
+      403
+    )
+  }
+
+  const parsedResult = agentUpdateDraftSchema.safeParse(rawInput)
+  if (!parsedResult.success) {
+    const firstIssue = parsedResult.error.issues[0]
+    throw new AgentServiceError(
+      firstIssue?.message || 'Payload revisi draft artikel tidak valid.',
+      400,
+      {
+        issues: parsedResult.error.issues.map((issue) => ({
+          path: issue.path.join('.'),
+          message: issue.message,
+        })),
+      }
+    )
+  }
+
+  const input = parsedResult.data
+  const hasAnyField =
+    input.judul !== undefined ||
+    input.konten !== undefined ||
+    input.ringkasan !== undefined ||
+    input.kategori !== undefined ||
+    input.tags !== undefined ||
+    input.penulis !== undefined ||
+    input.seoTitle !== undefined ||
+    input.seoDesc !== undefined
+
+  if (!hasAnyField) {
+    throw new AgentServiceError(
+      'Minimal satu field yang dapat diperbarui (judul, konten, kategori, ringkasan, tags, penulis, seoTitle, atau seoDesc) wajib disertakan.',
+      400
+    )
+  }
+
+  const updatePayload: Parameters<typeof updateArtikel>[1] = {
+    status: 'draft',
+  }
+  const updatedFields: string[] = []
+
+  let finalJudul = existing.judul
+  let finalKategori = existing.kategori
+  let finalPenulis = existing.penulis
+  let finalKonten = existing.konten
+  let finalWordCount = countMarkdownWords(existing.konten)
+  let finalWaktuBaca = existing.waktuBaca || Math.max(1, Math.ceil(finalWordCount / 200))
+  let qualityScore: number | undefined
+  let qualityStatus: 'PASS' | 'WARNING' | 'FAIL' | undefined
+
+  if (input.kategori !== undefined) {
+    const kategoriInfo =
+      cariKategoriByNama(input.kategori) || cariKategoriBySlug(input.kategori)
+    if (!kategoriInfo) {
+      const validNames = KATEGORI_LIST.map((k) => k.nama).join(', ')
+      throw new AgentServiceError(
+        `Kategori "${input.kategori}" tidak valid. Pilih salah satu kategori resmi: ${validNames}.`,
+        422
+      )
+    }
+    finalKategori = kategoriInfo.nama
+    updatePayload.kategori = kategoriInfo.nama
+    updatedFields.push('kategori')
+  }
+
+  if (input.judul !== undefined) {
+    finalJudul = input.judul
+    updatePayload.judul = input.judul
+    updatedFields.push('judul')
+  }
+
+  if (input.penulis !== undefined) {
+    finalPenulis = getPenulisProfileByNama(input.penulis).nama
+    updatePayload.penulis = finalPenulis
+    updatedFields.push('penulis')
+  }
+
+  if (input.tags !== undefined) {
+    updatePayload.tags = input.tags
+    updatedFields.push('tags')
+  }
+
+  if (input.konten !== undefined) {
+    const cleanKonten = sanitizeLatexMath(input.konten).trim()
+    const wordCount = countMarkdownWords(cleanKonten)
+    if (wordCount < AGENT_MIN_WORD_COUNT) {
+      throw new AgentServiceError(
+        `Konten revisi terlalu pendek (${wordCount} kata). Minimal ${AGENT_MIN_WORD_COUNT} kata diperlukan agar memenuhi standar editorial AdSense.`,
+        422,
+        { wordCount, minWordCount: AGENT_MIN_WORD_COUNT }
+      )
+    }
+
+    const report = evaluateMarkdown(cleanKonten, DEFAULT_CONFIG, {
+      keywords: input.tags ?? existing.tags,
+    })
+    if (report.overall < AGENT_MIN_QUALITY_SCORE || report.status === 'FAIL') {
+      throw new AgentServiceError(
+        `Skor kualitas konten revisi (${report.overall}/100) belum memenuhi batas minimal ${AGENT_MIN_QUALITY_SCORE}. Perbaiki struktur dan kedalaman teknis terlebih dahulu.`,
+        422,
+        {
+          qualityScore: report.overall,
+          qualityStatus: report.status,
+          warnings: report.warnings,
+          recommendations: report.recommendations,
+        }
+      )
+    }
+
+    finalKonten = cleanKonten
+    finalWordCount = wordCount
+    finalWaktuBaca = Math.max(1, Math.ceil(wordCount / 200))
+    qualityScore = report.overall
+    qualityStatus = report.status
+
+    updatePayload.konten = cleanKonten
+    updatePayload.kontenHtml = renderMarkdown(cleanKonten)
+    updatePayload.waktuBaca = finalWaktuBaca
+    updatedFields.push('konten', 'kontenHtml', 'waktuBaca')
+  }
+
+  if (input.ringkasan !== undefined) {
+    updatePayload.ringkasan = truncateAtWordBoundary(input.ringkasan, 160)
+    updatedFields.push('ringkasan')
+  } else if (input.konten !== undefined && !existing.ringkasan) {
+    updatePayload.ringkasan = extractAutoSummary(finalKonten)
+    updatedFields.push('ringkasan')
+  }
+
+  if (input.seoTitle !== undefined) {
+    updatePayload.seoTitle = truncateAtWordBoundary(input.seoTitle, 60)
+    updatedFields.push('seoTitle')
+  }
+
+  if (input.seoDesc !== undefined) {
+    updatePayload.seoDesc = truncateAtWordBoundary(input.seoDesc, 160)
+    updatedFields.push('seoDesc')
+  }
+
+  updatePayload.diperbarui = new Date().toISOString().split('T')[0]
+
+  const updated = await updateArtikel(existing.slug, updatePayload)
+  if (!updated) {
+    throw new AgentServiceError('Gagal memperbarui draft artikel di Cloudflare D1.', 500)
+  }
+
+  return {
+    slug: existing.slug,
+    judul: finalJudul,
+    kategori: finalKategori,
+    penulis: finalPenulis,
+    status: 'draft',
+    waktuBaca: finalWaktuBaca,
+    wordCount: finalWordCount,
+    ...(qualityScore !== undefined ? { qualityScore } : {}),
+    ...(qualityStatus !== undefined ? { qualityStatus } : {}),
+    updatedFields,
+    adminEditUrl: `/admin/artikel/${existing.slug}`,
   }
 }

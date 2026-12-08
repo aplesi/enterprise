@@ -10,7 +10,9 @@ import { POST as mcpPost, OPTIONS as mcpOptions } from '@/app/api/agent/mcp/rout
 import { GET as listArticlesGet } from '@/app/api/agent/v1/articles/route'
 import { GET as categoriesGet, OPTIONS as categoriesOptions } from '@/app/api/agent/v1/categories/route'
 import { POST as draftImagePost } from '@/app/api/agent/v1/drafts/[slug]/image/route'
+import { PATCH as draftPatch, OPTIONS as draftPatchOptions } from '@/app/api/agent/v1/drafts/[slug]/route'
 import { POST as draftsPost } from '@/app/api/agent/v1/drafts/route'
+import { POST as mediaUploadPost } from '@/app/api/agent/v1/media/upload/route'
 import { POST as webhookPost } from '@/app/api/webhooks/route'
 import * as imageModule from '@/lib/ai/cloudflare-image'
 import {
@@ -209,7 +211,7 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
       expect(evilHeaders['X-Robots-Tag']).toBe('noindex, nofollow')
     })
 
-    it('menegakkan rate limit write 5 request/jam berbasis KV', async () => {
+    it('menegakkan rate limit write 5/jam dan media 30/jam berbasis KV', async () => {
       for (let i = 0; i < 5; i += 1) {
         const res = await checkAgentRateLimit('key_test001', 'write')
         expect(res.allowed).toBe(true)
@@ -217,6 +219,15 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
       const sixth = await checkAgentRateLimit('key_test001', 'write')
       expect(sixth.allowed).toBe(false)
       expect(sixth.remaining).toBe(0)
+
+      for (let i = 0; i < 30; i += 1) {
+        const res = await checkAgentRateLimit('key_test002', 'media')
+        expect(res.allowed).toBe(true)
+        expect(res.limit).toBe(30)
+      }
+      const thirtyFirst = await checkAgentRateLimit('key_test002', 'media')
+      expect(thirtyFirst.allowed).toBe(false)
+      expect(thirtyFirst.remaining).toBe(0)
     })
   })
 
@@ -559,7 +570,7 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
           }>
         }
       }
-      expect(listJson.result.tools).toHaveLength(7)
+      expect(listJson.result.tools).toHaveLength(9)
       const names = listJson.result.tools.map((t) => t.name)
       expect(names).toEqual([
         'search_articles',
@@ -569,6 +580,8 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
         'create_article_draft',
         'generate_draft_image',
         'upload_draft_image',
+        'upload_article_media',
+        'update_article_draft',
       ])
       const draftTool = listJson.result.tools.find((t) => t.name === 'create_article_draft')
       expect(draftTool?.annotations.readOnlyHint).toBe(false)
@@ -576,6 +589,12 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
       const uploadTool = listJson.result.tools.find((t) => t.name === 'upload_draft_image')
       expect(uploadTool?.annotations.readOnlyHint).toBe(false)
       expect(uploadTool?.annotations.destructiveHint).toBe(false)
+      const mediaTool = listJson.result.tools.find((t) => t.name === 'upload_article_media')
+      expect(mediaTool?.annotations.readOnlyHint).toBe(false)
+      expect(mediaTool?.annotations.destructiveHint).toBe(false)
+      const updateTool = listJson.result.tools.find((t) => t.name === 'update_article_draft')
+      expect(updateTool?.annotations.readOnlyHint).toBe(false)
+      expect(updateTool?.annotations.destructiveHint).toBe(false)
 
       // tools/call: list_categories
       const callCatRes = await mcpPost(
@@ -957,6 +976,264 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
       expect(json.result.isError).toBe(false)
       expect(json.result.structuredContent.source).toBe('agent-upload')
       expect(json.result.structuredContent.publicId).toBe('aplesi/artikel/draft-jon-mcp')
+    })
+  })
+
+  describe('7. Media Inline Multi-Gambar (upload_article_media) & Revisi Draft (update_article_draft)', () => {
+    const samplePngBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+    const sampleDataUrl = `data:image/png;base64,${samplePngBase64}`
+
+    const existingDraft: Artikel = {
+      slug: 'tutorial-bioflok-multi-gambar',
+      judul: 'Tutorial Kolam Bioflok Lele Sangkuriang Multi Langkah',
+      ringkasan: 'Panduan langkah demi langkah membuat kolam bioflok lele.',
+      konten: buildHighQualityAquacultureMarkdown(),
+      gambar: 'https://res.cloudinary.com/aplesi-cloud/image/upload/cover-awal.webp',
+      kategori: 'Manajemen Kolam',
+      tags: ['bioflok', 'lele'],
+      penulis: 'Bujang',
+      tanggal: '2026-12-09',
+      status: 'draft',
+    }
+
+    beforeEach(() => {
+      vi.spyOn(cloudinaryModule, 'getCloudinaryConfig').mockResolvedValue({
+        cloudName: 'aplesi-cloud',
+        apiKey: 'cld-key',
+        apiSecret: 'cld-secret',
+        folder: 'aplesi/artikel',
+      })
+    })
+
+    it('mengunggah gambar inline via POST /api/agent/v1/media/upload (JSON & multipart) tanpa menimpa cover D1', async () => {
+      const uploadSpy = vi
+        .spyOn(cloudinaryModule, 'uploadImageToCloudinary')
+        .mockResolvedValue({
+          url: 'https://res.cloudinary.com/aplesi-cloud/image/upload/f_auto,q_auto/aplesi/artikel/inline-langkah-2-aerasi-123.png',
+          secureUrl:
+            'https://res.cloudinary.com/aplesi-cloud/image/upload/aplesi/artikel/inline-langkah-2-aerasi-123.png',
+          publicId: 'aplesi/artikel/inline-langkah-2-aerasi-123',
+          width: 1200,
+          height: 675,
+        })
+      const updateSpy = vi.spyOn(artikelDb, 'updateArtikel')
+
+      // JSON dataUrl
+      const jsonReq = new NextRequest('https://aplesi.my.id/api/agent/v1/media/upload', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${TEST_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          dataUrl: sampleDataUrl,
+          label: 'Langkah 2 Pemasangan Aerasi',
+        }),
+      })
+      const jsonRes = await mediaUploadPost(jsonReq)
+      const jsonBody = (await jsonRes.json()) as {
+        success: boolean
+        data?: { url: string; publicId: string; markdownSnippet: string }
+      }
+
+      expect(jsonRes.status).toBe(201)
+      expect(jsonRes.headers.get('X-RateLimit-Limit')).toBe('30')
+      expect(jsonBody.success).toBe(true)
+      expect(jsonBody.data?.url).toContain('res.cloudinary.com')
+      expect(jsonBody.data?.markdownSnippet).toBe(
+        `![Langkah 2 Pemasangan Aerasi](${jsonBody.data?.url})`
+      )
+      expect(uploadSpy).toHaveBeenCalledWith(
+        expect.any(Uint8Array),
+        expect.objectContaining({
+          folder: 'aplesi/artikel',
+          publicId: expect.stringMatching(/^inline-langkah-2-pemasangan-aerasi-\d+$/),
+          mimeType: 'image/png',
+        })
+      )
+      // Tidak boleh menimpa cover draft mana pun di D1
+      expect(updateSpy).not.toHaveBeenCalled()
+
+      // Multipart file upload
+      const mpForm = new FormData()
+      mpForm.append(
+        'file',
+        new File([Buffer.from(samplePngBase64, 'base64')], 'step3.webp', { type: 'image/webp' })
+      )
+      mpForm.append('label', 'Langkah 3 Cek Imhoff')
+      const mpReq = new NextRequest('https://aplesi.my.id/api/agent/v1/media/upload', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${TEST_API_KEY}` },
+        body: mpForm,
+      })
+      const mpRes = await mediaUploadPost(mpReq)
+      expect(mpRes.status).toBe(201)
+      expect(updateSpy).not.toHaveBeenCalled()
+    })
+
+    it('merevisi draft via PATCH /api/agent/v1/drafts/[slug], pre-render kontenHtml, dan hard-lock status="draft"', async () => {
+      vi.spyOn(artikelDb, 'getArtikelBySlug').mockResolvedValueOnce(existingDraft)
+      const updateSpy = vi.spyOn(artikelDb, 'updateArtikel').mockResolvedValueOnce(true)
+
+      const updatedMarkdown = `${buildHighQualityAquacultureMarkdown()}\n\n![Langkah 2 Pemasangan Aerasi](https://res.cloudinary.com/aplesi-cloud/image/upload/f_auto,q_auto/aplesi/artikel/inline-step2.png)`
+
+      const req = new NextRequest(
+        'https://aplesi.my.id/api/agent/v1/drafts/tutorial-bioflok-multi-gambar',
+        {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${TEST_API_KEY}`,
+            'Content-Type': 'application/json',
+            Origin: 'https://muse.ai',
+          },
+          body: JSON.stringify({
+            judul: 'Tutorial Lengkap Kolam Bioflok Lele Sangkuriang (Revisi)',
+            konten: updatedMarkdown,
+            status: 'published', // Percobaan bypass — HARUS tetap terkunci sebagai 'draft'
+          }),
+        }
+      )
+
+      const res = await draftPatch(req, {
+        params: Promise.resolve({ slug: 'tutorial-bioflok-multi-gambar' }),
+      })
+      const json = (await res.json()) as {
+        success: boolean
+        data?: { status: string; updatedFields: string[]; qualityScore?: number }
+      }
+
+      expect(res.status).toBe(200)
+      expect(json.success).toBe(true)
+      expect(json.data?.status).toBe('draft')
+      expect(json.data?.updatedFields).toContain('kontenHtml')
+      expect(json.data?.updatedFields).toContain('waktuBaca')
+      expect(updateSpy).toHaveBeenCalledWith(
+        'tutorial-bioflok-multi-gambar',
+        expect.objectContaining({
+          status: 'draft',
+          kontenHtml: expect.stringContaining('<img'),
+          waktuBaca: expect.any(Number),
+        })
+      )
+
+      const optRes = await draftPatchOptions(req)
+      expect(optRes.status).toBe(204)
+      expect(optRes.headers.get('Access-Control-Allow-Methods')).toContain('PATCH')
+    })
+
+    it('menolak PATCH draft untuk artikel published (403) dan menolak konten revisi < 800 kata (422)', async () => {
+      // 1. Published -> 403
+      vi.spyOn(artikelDb, 'getArtikelBySlug').mockResolvedValueOnce({
+        ...existingDraft,
+        status: 'published',
+      })
+      const pubReq = new NextRequest(
+        'https://aplesi.my.id/api/agent/v1/drafts/tutorial-bioflok-multi-gambar',
+        {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${TEST_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ judul: 'Judul Baru Untuk Artikel Terbit' }),
+        }
+      )
+      const pubRes = await draftPatch(pubReq, {
+        params: Promise.resolve({ slug: 'tutorial-bioflok-multi-gambar' }),
+      })
+      expect(pubRes.status).toBe(403)
+
+      // 2. Konten < 800 kata -> 422
+      vi.spyOn(artikelDb, 'getArtikelBySlug').mockResolvedValueOnce(existingDraft)
+      const shortReq = new NextRequest(
+        'https://aplesi.my.id/api/agent/v1/drafts/tutorial-bioflok-multi-gambar',
+        {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${TEST_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            konten: 'Konten revisi terlalu singkat untuk tutorial budidaya. '.repeat(15),
+          }),
+        }
+      )
+      const shortRes = await draftPatch(shortReq, {
+        params: Promise.resolve({ slug: 'tutorial-bioflok-multi-gambar' }),
+      })
+      expect(shortRes.status).toBe(422)
+    })
+
+    it('mendukung tool MCP upload_article_media dan update_article_draft', async () => {
+      vi.spyOn(cloudinaryModule, 'uploadImageToCloudinary').mockResolvedValueOnce({
+        url: 'https://res.cloudinary.com/aplesi-cloud/image/upload/f_auto,q_auto/aplesi/artikel/inline-mcp-step1.png',
+        secureUrl:
+          'https://res.cloudinary.com/aplesi-cloud/image/upload/aplesi/artikel/inline-mcp-step1.png',
+        publicId: 'aplesi/artikel/inline-mcp-step1',
+        width: 1200,
+        height: 675,
+      })
+
+      const mediaReq = new NextRequest('https://aplesi.my.id/api/agent/mcp', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${TEST_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 101,
+          method: 'tools/call',
+          params: {
+            name: 'upload_article_media',
+            arguments: {
+              dataUrl: sampleDataUrl,
+              label: 'Persiapan Kolam Terpal',
+            },
+          },
+        }),
+      })
+      const mediaRes = await mcpPost(mediaReq)
+      const mediaJson = (await mediaRes.json()) as {
+        result: { isError: boolean; structuredContent: { markdownSnippet: string } }
+      }
+      expect(mediaRes.status).toBe(200)
+      expect(mediaJson.result.isError).toBe(false)
+      expect(mediaJson.result.structuredContent.markdownSnippet).toContain(
+        '![Persiapan Kolam Terpal](https://res.cloudinary.com/'
+      )
+
+      vi.spyOn(artikelDb, 'getArtikelBySlug').mockResolvedValueOnce(existingDraft)
+      vi.spyOn(artikelDb, 'updateArtikel').mockResolvedValueOnce(true)
+
+      const updateReq = new NextRequest('https://aplesi.my.id/api/agent/mcp', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${TEST_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 102,
+          method: 'tools/call',
+          params: {
+            name: 'update_article_draft',
+            arguments: {
+              slug: 'tutorial-bioflok-multi-gambar',
+              judul: 'Tutorial Bioflok Lele Sangkuriang 7 Langkah Bergambar',
+            },
+          },
+        }),
+      })
+      const updateRes = await mcpPost(updateReq)
+      const updateJson = (await updateRes.json()) as {
+        result: { isError: boolean; structuredContent: { status: string; slug: string } }
+      }
+      expect(updateRes.status).toBe(200)
+      expect(updateJson.result.isError).toBe(false)
+      expect(updateJson.result.structuredContent.status).toBe('draft')
+      expect(updateJson.result.structuredContent.slug).toBe('tutorial-bioflok-multi-gambar')
     })
   })
 })

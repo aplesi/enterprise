@@ -22,10 +22,13 @@ export const ALLOWED_AGENT_ORIGINS: readonly string[] = [
 
 export const WEBHOOK_REPLAY_WINDOW_SECONDS = 300
 
-const RATE_LIMIT_CONFIG = {
+export type AgentRateLimitBucket = 'read' | 'write' | 'media'
+
+const RATE_LIMIT_CONFIG: Record<AgentRateLimitBucket, { limit: number; windowSeconds: number }> = {
   read: { limit: 60, windowSeconds: 60 },
   write: { limit: 5, windowSeconds: 3600 },
-} as const
+  media: { limit: 30, windowSeconds: 3600 },
+}
 
 export interface AgentConfig {
   apiKey: string
@@ -301,10 +304,11 @@ export async function verifyMuseWebhookSignature(
  * Rate limiter berbasis Cloudflare KV dengan fixed-window TTL:
  * - read : maks 60 request / menit
  * - write: maks 5 request / jam
+ * - media: maks 30 request / jam (unggah/generate gambar tutorial multi-gambar)
  */
 export async function checkAgentRateLimit(
   keyId: string,
-  bucket: 'read' | 'write'
+  bucket: AgentRateLimitBucket
 ): Promise<AgentRateLimitResult> {
   const cfg = RATE_LIMIT_CONFIG[bucket]
   const nowSec = Math.floor(Date.now() / 1000)
@@ -351,7 +355,7 @@ export function buildAgentResponseHeaders(origin?: string | null): Record<string
   const cleanOrigin = (origin || '').trim()
   if (cleanOrigin && ALLOWED_AGENT_ORIGINS.includes(cleanOrigin)) {
     headers['Access-Control-Allow-Origin'] = cleanOrigin
-    headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+    headers['Access-Control-Allow-Methods'] = 'GET, POST, PATCH, OPTIONS'
     headers['Access-Control-Allow-Headers'] =
       'Authorization, Content-Type, X-Muse-Signature, X-Muse-Timestamp, Mcp-Session-Id'
     headers['Access-Control-Max-Age'] = '86400'

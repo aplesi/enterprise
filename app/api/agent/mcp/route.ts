@@ -11,6 +11,8 @@ import {
   agentGetArticle,
   agentListArticles,
   agentListCategories,
+  agentUpdateDraft,
+  agentUploadArticleMedia,
   agentUploadDraftImage,
   AgentServiceError,
 } from '@/lib/agent/service'
@@ -18,6 +20,7 @@ import {
   buildAgentResponseHeaders,
   checkAgentRateLimit,
   verifyAgentBearer,
+  type AgentRateLimitBucket,
 } from '@/lib/auth/agent'
 import type {
   AgentScope,
@@ -188,16 +191,79 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
       openWorldHint: false,
     },
   },
+  {
+    name: 'upload_article_media',
+    description:
+      'Mengunggah gambar ilustrasi inline tutorial buatan agen (base64 dataUrl atau URL HTTPS publik, maks 5 MB) ke Cloudinary dan mengembalikan URL + markdownSnippet tanpa menimpa cover artikel draft.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dataUrl: {
+          type: 'string',
+          description: 'Gambar dalam format base64 data URI (data:image/webp;base64,...).',
+        },
+        imageUrl: {
+          type: 'string',
+          description: 'URL HTTPS publik gambar inline buatan agen.',
+        },
+        label: {
+          type: 'string',
+          description: 'Label singkat langkah tutorial untuk publicId dan alt text Markdown.',
+        },
+      },
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'update_article_draft',
+    description:
+      'Merevisi draft artikel yang sudah ada di Cloudflare D1 (hanya untuk status draft; artikel published ditolak 403). Bila konten diubah, tetap wajib >= 800 kata dan skor kualitas >= 80, serta status tetap terkunci sebagai draft.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        slug: { type: 'string', description: 'Slug draft artikel yang ingin direvisi.' },
+        judul: { type: 'string', description: 'Judul baru opsional (10-180 karakter).' },
+        konten: { type: 'string', description: 'Isi Markdown revisi opsional (minimal 800 kata).' },
+        kategori: { type: 'string', description: 'Kategori resmi baru opsional dari list_categories.' },
+        ringkasan: { type: 'string', description: 'Ringkasan singkat baru opsional (maks 160 karakter).' },
+        tags: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Daftar tag baru opsional (maks 10).',
+        },
+        penulis: {
+          type: 'string',
+          description: 'Nama editor resmi APLESI opsional (Andi, Bujang, Dian, atau Tim Redaksi APLESI).',
+        },
+        seoTitle: { type: 'string', description: 'Judul SEO baru opsional (maks 60 karakter).' },
+        seoDesc: { type: 'string', description: 'Deskripsi meta SEO baru opsional (maks 160 karakter).' },
+      },
+      required: ['slug'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+  },
 ] as const
 
-const TOOL_ACCESS_POLICY: Record<string, { scope: AgentScope; bucket: 'read' | 'write' }> = {
+const TOOL_ACCESS_POLICY: Record<string, { scope: AgentScope; bucket: AgentRateLimitBucket }> = {
   search_articles: { scope: 'articles:read', bucket: 'read' },
   get_article: { scope: 'articles:read', bucket: 'read' },
   list_categories: { scope: 'categories:read', bucket: 'read' },
   evaluate_article_quality: { scope: 'articles:read', bucket: 'read' },
   create_article_draft: { scope: 'articles:draft', bucket: 'write' },
-  generate_draft_image: { scope: 'images:generate', bucket: 'write' },
-  upload_draft_image: { scope: 'images:generate', bucket: 'write' },
+  generate_draft_image: { scope: 'images:generate', bucket: 'media' },
+  upload_draft_image: { scope: 'images:generate', bucket: 'media' },
+  upload_article_media: { scope: 'images:generate', bucket: 'media' },
+  update_article_draft: { scope: 'articles:draft', bucket: 'write' },
 }
 
 function jsonRpcResult(
@@ -368,15 +434,13 @@ export async function POST(req: NextRequest) {
     headers['X-RateLimit-Reset'] = String(rateLimit.resetSeconds)
 
     if (!rateLimit.allowed) {
-      return jsonRpcError(
-        rpcId,
-        -32029,
-        policy.bucket === 'write'
-          ? 'Batas permintaan tulis agen (5/jam) telah terlampaui.'
-          : 'Batas permintaan baca agen (60/menit) telah terlampaui.',
-        headers,
-        429
-      )
+      const rateLimitMessage =
+        policy.bucket === 'media'
+          ? 'Batas permintaan media agen (30/jam) telah terlampaui.'
+          : policy.bucket === 'write'
+            ? 'Batas permintaan tulis agen (5/jam) telah terlampaui.'
+            : 'Batas permintaan baca agen (60/menit) telah terlampaui.'
+      return jsonRpcError(rpcId, -32029, rateLimitMessage, headers, 429)
     }
 
     try {
@@ -425,6 +489,21 @@ export async function POST(req: NextRequest) {
             imageUrl: getOptionalString(toolArgs, 'imageUrl'),
           })
           break
+
+        case 'upload_article_media':
+          output = await agentUploadArticleMedia({
+            dataUrl: getOptionalString(toolArgs, 'dataUrl'),
+            imageUrl: getOptionalString(toolArgs, 'imageUrl'),
+            label: getOptionalString(toolArgs, 'label'),
+          })
+          break
+
+        case 'update_article_draft': {
+          const slug = getOptionalString(toolArgs, 'slug') || ''
+          const { slug: _ignoredSlug, ...restFields } = toolArgs
+          output = await agentUpdateDraft(slug, restFields)
+          break
+        }
 
         default:
           return jsonRpcError(rpcId, -32602, `Tool "${toolName}" tidak didukung.`, headers)

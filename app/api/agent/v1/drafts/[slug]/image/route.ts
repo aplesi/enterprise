@@ -43,7 +43,7 @@ export async function POST(
     )
   }
 
-  const rateLimit = await checkAgentRateLimit(auth.context.keyId, 'write')
+  const rateLimit = await checkAgentRateLimit(auth.context.keyId, 'media')
   headers['X-RateLimit-Limit'] = String(rateLimit.limit)
   headers['X-RateLimit-Remaining'] = String(rateLimit.remaining)
   headers['X-RateLimit-Reset'] = String(rateLimit.resetSeconds)
@@ -52,7 +52,7 @@ export async function POST(
     return NextResponse.json(
       {
         success: false,
-        error: 'Batas permintaan gambar agen (5/jam) telah terlampaui.',
+        error: 'Batas permintaan gambar agen (30/jam) telah terlampaui.',
       },
       { status: 429, headers }
     )
