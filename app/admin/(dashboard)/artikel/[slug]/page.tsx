@@ -2,6 +2,7 @@
 
 import { useState, useEffect, use, useMemo } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { marked } from 'marked'
 import {
   ArrowLeft,
@@ -16,6 +17,7 @@ import {
   ExternalLink,
   Code,
   Eye,
+  Trash2,
 } from 'lucide-react'
 import { KATEGORI_LIST } from '@/config/kategori'
 import { PENULIS_LIST } from '@/config/penulis'
@@ -64,9 +66,12 @@ export default function EditArtikelPage({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = use(params)
+  const router = useRouter()
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [generatingAiImage, setGeneratingAiImage] = useState(false)
   const [aiPrompt, setAiPrompt] = useState('')
   const [aiImageMsg, setAiImageMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
@@ -178,6 +183,27 @@ export default function EditArtikelPage({
     }
   }
 
+  async function handleDelete() {
+    setDeleting(true)
+    setError('')
+    try {
+      const res = await fetch(`/api/admin/artikel/${encodeURIComponent(slug)}`, {
+        method: 'DELETE',
+      })
+      const data = (await res.json()) as { success?: boolean; error?: string }
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Gagal menghapus artikel')
+      }
+      router.push('/admin/artikel')
+      router.refresh()
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Terjadi kesalahan saat menghapus artikel')
+      setConfirmDelete(false)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   async function handleRegenerateAiImage() {
     const promptToUse = aiPrompt.trim() || formData.judul.trim()
     if (!promptToUse) {
@@ -251,6 +277,38 @@ export default function EditArtikelPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {confirmDelete ? (
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-[var(--admin-danger)]">Hapus permanen?</span>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={deleting}
+                className="admin-btn-danger inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold disabled:opacity-50"
+              >
+                {deleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                {deleting ? 'Menghapus...' : 'Ya, Hapus'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(false)}
+                disabled={deleting}
+                className="admin-btn-secondary px-3 py-2 text-xs font-medium disabled:opacity-50"
+              >
+                Batal
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              disabled={saving}
+              className="admin-btn-danger inline-flex items-center gap-1.5 px-3.5 py-2 text-sm disabled:opacity-50"
+            >
+              <Trash2 className="w-4 h-4" />
+              Hapus
+            </button>
+          )}
           {formData.status === 'published' && (
             <Link
               href={`/artikel/${slug}`}
@@ -264,7 +322,7 @@ export default function EditArtikelPage({
           <button
             type="button"
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || deleting}
             className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}

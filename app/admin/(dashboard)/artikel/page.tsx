@@ -16,6 +16,10 @@ import {
   Eye,
   Plus,
   User,
+  Trash2,
+  Loader2,
+  AlertCircle,
+  CheckCircle2,
 } from 'lucide-react'
 import { AdminImageGenerator } from '@/components/admin/AdminImageGenerator'
 
@@ -48,6 +52,36 @@ export default function AdminArtikelPage() {
   const [filterKategori, setFilterKategori] = useState('')
   const [filterStatus, setFilterStatus] = useState<StatusFilter>('semua')
   const [loading, setLoading] = useState(true)
+  const [confirmDeleteSlug, setConfirmDeleteSlug] = useState<string | null>(null)
+  const [deletingSlug, setDeletingSlug] = useState<string | null>(null)
+  const [actionNotice, setActionNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  const handleDelete = useCallback(async (slug: string, judul: string) => {
+    setDeletingSlug(slug)
+    setActionNotice(null)
+    try {
+      const res = await fetch(`/api/admin/artikel/${encodeURIComponent(slug)}`, {
+        method: 'DELETE',
+      })
+      const data = (await res.json()) as { success?: boolean; error?: string }
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Gagal menghapus artikel')
+      }
+      setAllArtikel((prev) => prev.filter((item) => item.slug !== slug))
+      setConfirmDeleteSlug(null)
+      setActionNotice({
+        type: 'success',
+        text: `Artikel "${judul}" berhasil dihapus dari database D1.`,
+      })
+    } catch (err: unknown) {
+      setActionNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Terjadi kesalahan saat menghapus artikel',
+      })
+    } finally {
+      setDeletingSlug(null)
+    }
+  }, [])
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -133,6 +167,33 @@ export default function AdminArtikelPage() {
           </Link>
         </div>
       </div>
+
+      {/* Notifikasi Aksi */}
+      {actionNotice && (
+        <div
+          className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 text-sm ${
+            actionNotice.type === 'success'
+              ? 'border-[var(--admin-accent)] bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)]'
+              : 'border-[var(--admin-danger)] bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            {actionNotice.type === 'success' ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            ) : (
+              <AlertCircle className="h-4 w-4 shrink-0" />
+            )}
+            <span className="truncate">{actionNotice.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionNotice(null)}
+            className="text-xs font-semibold underline shrink-0"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
 
       {/* Filter Bar */}
       <div className="admin-card p-4 space-y-3">
@@ -258,23 +319,60 @@ export default function AdminArtikelPage() {
 
                       {/* Aksi */}
                       <div className="flex items-center gap-1 shrink-0">
-                        <AdminImageGenerator slug={artikel.slug} onSuccess={fetchData} />
-                        <Link
-                          href={`/admin/artikel/${artikel.slug}`}
-                          className="p-2 rounded-lg text-[var(--admin-text-secondary)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)] transition-colors"
-                          title="Edit Artikel"
-                        >
-                          <Edit2 className="h-4 w-4" />
-                        </Link>
-                        {isPublished && (
-                          <Link
-                            href={`/artikel/${artikel.slug}`}
-                            target="_blank"
-                            className="p-2 rounded-lg text-[var(--admin-text-secondary)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-accent-text)] transition-colors"
-                            title="Lihat artikel live"
-                          >
-                            <ExternalLink className="h-4 w-4" />
-                          </Link>
+                        {confirmDeleteSlug === artikel.slug ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(artikel.slug, artikel.judul)}
+                              disabled={deletingSlug === artikel.slug}
+                              className="admin-btn-danger inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50"
+                            >
+                              {deletingSlug === artikel.slug ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-3.5 w-3.5" />
+                              )}
+                              {deletingSlug === artikel.slug ? 'Menghapus...' : 'Ya, Hapus'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteSlug(null)}
+                              disabled={deletingSlug === artikel.slug}
+                              className="admin-btn-secondary px-2.5 py-1.5 text-xs font-medium disabled:opacity-50"
+                            >
+                              Batal
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <AdminImageGenerator slug={artikel.slug} onSuccess={fetchData} />
+                            <Link
+                              href={`/admin/artikel/${artikel.slug}`}
+                              className="p-2 rounded-lg text-[var(--admin-text-secondary)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)] transition-colors"
+                              title="Edit Artikel"
+                            >
+                              <Edit2 className="h-4 w-4" />
+                            </Link>
+                            {isPublished && (
+                              <Link
+                                href={`/artikel/${artikel.slug}`}
+                                target="_blank"
+                                className="p-2 rounded-lg text-[var(--admin-text-secondary)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-accent-text)] transition-colors"
+                                title="Lihat artikel live"
+                              >
+                                <ExternalLink className="h-4 w-4" />
+                              </Link>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteSlug(artikel.slug)}
+                              className="p-2 rounded-lg text-[var(--admin-text-secondary)] hover:bg-[var(--admin-danger-soft)] hover:text-[var(--admin-danger)] transition-colors"
+                              title="Hapus Artikel"
+                              aria-label={`Hapus artikel ${artikel.judul}`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
