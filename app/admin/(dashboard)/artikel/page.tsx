@@ -20,6 +20,8 @@ import {
   Loader2,
   AlertCircle,
   CheckCircle2,
+  Send,
+  Archive,
 } from 'lucide-react'
 import { AdminImageGenerator } from '@/components/admin/AdminImageGenerator'
 
@@ -54,7 +56,42 @@ export default function AdminArtikelPage() {
   const [loading, setLoading] = useState(true)
   const [confirmDeleteSlug, setConfirmDeleteSlug] = useState<string | null>(null)
   const [deletingSlug, setDeletingSlug] = useState<string | null>(null)
+  const [togglingStatusSlug, setTogglingStatusSlug] = useState<string | null>(null)
   const [actionNotice, setActionNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  const handleToggleStatus = useCallback(async (artikel: ArtikelItem) => {
+    const nextStatus: 'published' | 'draft' = artikel.status === 'published' ? 'draft' : 'published'
+    setTogglingStatusSlug(artikel.slug)
+    setActionNotice(null)
+    try {
+      const res = await fetch(`/api/admin/artikel/${encodeURIComponent(artikel.slug)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      })
+      const data = (await res.json()) as { success?: boolean; error?: string }
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Gagal memperbarui status artikel')
+      }
+      setAllArtikel((prev) =>
+        prev.map((item) => (item.slug === artikel.slug ? { ...item, status: nextStatus } : item))
+      )
+      setActionNotice({
+        type: 'success',
+        text:
+          nextStatus === 'published'
+            ? `Artikel "${artikel.judul}" berhasil dipublikasikan ke situs live.`
+            : `Artikel "${artikel.judul}" berhasil diubah ke status Draft.`,
+      })
+    } catch (err: unknown) {
+      setActionNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Terjadi kesalahan saat mengubah status artikel',
+      })
+    } finally {
+      setTogglingStatusSlug(null)
+    }
+  }, [])
 
   const handleDelete = useCallback(async (slug: string, judul: string) => {
     setDeletingSlug(slug)
@@ -345,6 +382,26 @@ export default function AdminArtikelPage() {
                           </div>
                         ) : (
                           <>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(artikel)}
+                              disabled={togglingStatusSlug === artikel.slug}
+                              className={
+                                isPublished
+                                  ? 'admin-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium disabled:opacity-50'
+                                  : 'admin-btn-primary inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50'
+                              }
+                              title={isPublished ? 'Ubah ke Draft' : 'Publikasikan artikel sekarang'}
+                            >
+                              {togglingStatusSlug === artikel.slug ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : isPublished ? (
+                                <Archive className="h-3.5 w-3.5" />
+                              ) : (
+                                <Send className="h-3.5 w-3.5" />
+                              )}
+                              <span>{isPublished ? 'Jadikan Draft' : 'Publish'}</span>
+                            </button>
                             <AdminImageGenerator slug={artikel.slug} onSuccess={fetchData} />
                             <Link
                               href={`/admin/artikel/${artikel.slug}`}

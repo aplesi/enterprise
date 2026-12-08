@@ -18,6 +18,8 @@ import {
   Code,
   Eye,
   Trash2,
+  Send,
+  Archive,
 } from 'lucide-react'
 import { KATEGORI_LIST } from '@/config/kategori'
 import { PENULIS_LIST } from '@/config/penulis'
@@ -140,7 +142,7 @@ export default function EditArtikelPage({
     setSuccess(false)
   }
 
-  async function handleSave() {
+  async function handleSave(overrideStatus?: 'draft' | 'published') {
     if (!formData.judul.trim()) {
       setError('Judul artikel tidak boleh kosong.')
       return
@@ -154,11 +156,14 @@ export default function EditArtikelPage({
     setError('')
     setSuccess(false)
 
+    const targetStatus = overrideStatus ?? formData.status
+
     try {
       const tagsArray = formData.tags.split(',').map((t) => t.trim()).filter(Boolean)
 
       const payload = {
         ...formData,
+        status: targetStatus,
         gambar: gambarUtama.trim() || '/images/og-default.png',
         tags: tagsArray,
       }
@@ -171,6 +176,9 @@ export default function EditArtikelPage({
 
       const data = (await res.json()) as { success?: boolean; error?: string }
       if (data.success) {
+        if (overrideStatus && overrideStatus !== formData.status) {
+          setFormData((prev) => ({ ...prev, status: overrideStatus }))
+        }
         setSuccess(true)
         window.scrollTo({ top: 0, behavior: 'smooth' })
       } else {
@@ -319,15 +327,49 @@ export default function EditArtikelPage({
               Lihat Live
             </Link>
           )}
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving || deleting}
-            className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
-          >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
-          </button>
+          {formData.status === 'draft' ? (
+            <>
+              <button
+                type="button"
+                onClick={() => handleSave('draft')}
+                disabled={saving || deleting}
+                className="admin-btn-secondary inline-flex items-center gap-2 px-3.5 py-2 text-sm disabled:opacity-50"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                Simpan Draft
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSave('published')}
+                disabled={saving || deleting}
+                className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                {saving ? 'Mempublikasikan...' : 'Publish Artikel'}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => handleSave('draft')}
+                disabled={saving || deleting}
+                className="admin-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-sm disabled:opacity-50"
+              >
+                <Archive className="w-4 h-4" />
+                Jadikan Draft
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSave()}
+                disabled={saving || deleting}
+                className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
+              </button>
+            </>
+          )}
         </div>
       </div>
 
