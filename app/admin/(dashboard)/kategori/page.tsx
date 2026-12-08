@@ -38,8 +38,6 @@ const KATEGORI_DEFAULT: Kategori[] = [
   { id: '5', nama: 'Panen & Pascapanen', slug: 'panen', deskripsi: 'Teknik panen dan pengolahan ikan', icon: 'folder', warna: 'amber', jumlahArtikel: 0, aktif: true },
   { id: '6', nama: 'Bisnis & Pemasaran', slug: 'bisnis', deskripsi: 'Strategi bisnis dan pemasaran ikan', icon: 'folder', warna: 'amber', jumlahArtikel: 0, aktif: true },
   { id: '7', nama: 'Tips & Trik', slug: 'tips', deskripsi: 'Tips praktis budidaya ikan', icon: 'folder', warna: 'purple', jumlahArtikel: 0, aktif: true },
-  { id: '8', nama: 'Teknologi', slug: 'teknologi', deskripsi: 'Inovasi teknologi budidaya ikan', icon: 'folder', warna: 'accent', jumlahArtikel: 0, aktif: true },
-  { id: '9', nama: 'Berita Terkini', slug: 'berita-terkini', deskripsi: 'Rangkuman & analisis berita perikanan terkini', icon: 'folder', warna: 'gray', jumlahArtikel: 0, aktif: true },
 ]
 
 function slugify(text: string) {

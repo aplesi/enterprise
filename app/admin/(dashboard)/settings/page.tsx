@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import {
-  Cloud, FileCode2, Mail, Lock, DollarSign,
+  Cloud, Mail, Lock, DollarSign,
   Settings as SettingsIcon, Loader2, Save, XCircle, Check,
   Eye, EyeOff, ExternalLink, RefreshCw, CheckCircle2,
   Clock, Key, Zap, Cpu, Plus, Trash2, AlertTriangle,
@@ -84,40 +84,6 @@ const SETTINGS: { grup: string; icon: typeof Cloud; deskripsi?: string; fields: 
         tipe: 'text',
         required: false,
         keterangan: 'Untuk menyimpan settings. Buat via: wrangler kv:namespace create aplesi-kv',
-      },
-    ],
-  },
-  {
-    grup: 'GitHub — Opsional / Legacy',
-    icon: FileCode2,
-    deskripsi:
-      'Opsional / Legacy — CMS artikel dan gambar kini berjalan langsung di Cloudflare D1 + Cloudinary tanpa perlu commit atau deploy ulang GitHub untuk konten.',
-    fields: [
-      {
-        key: 'GITHUB_TOKEN',
-        label: 'GitHub Personal Access Token (Opsional)',
-        placeholder: 'ghp_xxxxxxxxxxxxxxxxxxxx',
-        tipe: 'password',
-        required: false,
-        keterangan: 'Opsional (legacy). Tidak lagi wajib untuk publikasi artikel maupun gambar.',
-        link: 'https://github.com/settings/tokens/new',
-        linkLabel: 'Kelola token di GitHub',
-      },
-      {
-        key: 'GITHUB_OWNER',
-        label: 'GitHub Username (Opsional)',
-        placeholder: 'username_github_kamu',
-        tipe: 'text',
-        required: false,
-        keterangan: 'Opsional (legacy). Hanya untuk kompatibilitas skrip lama.',
-      },
-      {
-        key: 'GITHUB_REPO',
-        label: 'Nama Repository (Opsional)',
-        placeholder: 'aplesi-enterprise',
-        tipe: 'text',
-        required: false,
-        keterangan: 'Opsional (legacy). Deploy kode tetap dijalankan melalui GitHub Actions.',
       },
     ],
   },
@@ -1052,7 +1018,7 @@ export default function SettingsPage() {
               Cloudinary Media Storage
             </h2>
             <p className="text-xs text-white/50 mt-1">
-              Penyimpanan CDN untuk gambar artikel (upload foto manual maupun hasil generate AI) — langsung aktif tanpa commit/deploy GitHub.
+              Penyimpanan CDN untuk gambar artikel (upload foto manual maupun hasil generate AI) — langsung aktif secara instan tanpa rebuild.
             </p>
           </div>
           <a
@@ -1304,8 +1270,8 @@ export default function SettingsPage() {
             <strong className="text-white font-bold">Keamanan:</strong>{' '}
             <span className="text-white/70">
               Semua API keys disimpan di Cloudflare KV yang terenkripsi. Tidak ada key yang tersimpan di database atau file kode.
-              File <code className="bg-white/10 px-1 rounded">.env.local</code> lokal tetap bisa dipakai untuk development,
-              tapi tidak perlu di-commit ke GitHub.
+              File <code className="bg-white/10 px-1 rounded">.env.local</code> lokal hanya dipakai untuk development
+              dan tidak disimpan di dalam kode sumber atau repositori.
             </span>
           </div>
         </div>

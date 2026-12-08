@@ -2,7 +2,19 @@
 // app/admin/(dashboard)/page.tsx
 import Link from 'next/link'
 import { useState, useEffect } from 'react'
-import { FileText, Clock, Folder, Sparkles, Calendar, BarChart3, DollarSign, Users, KeyRound } from 'lucide-react'
+import {
+  FileText,
+  Clock,
+  Folder,
+  Sparkles,
+  Calendar,
+  BarChart3,
+  DollarSign,
+  Users,
+  KeyRound,
+  PenSquare,
+} from 'lucide-react'
+import { KATEGORI_LIST } from '@/config/kategori'
 
 interface ArtikelItem {
   slug: string
@@ -12,44 +24,78 @@ interface ArtikelItem {
   status: string
 }
 
+interface ArticlesApiResponse {
+  data?: ArtikelItem[]
+  total?: number
+}
+
 export default function AdminDashboard() {
   const [artikelList, setArtikelList] = useState<ArtikelItem[]>([])
+  const [totalArtikel, setTotalArtikel] = useState(0)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetch('/api/articles')
-      .then(r => r.json())
-      .then(d => {
-        setArtikelList(d.data ?? [])
+    fetch('/api/articles?limit=500')
+      .then((r) => r.json())
+      .then((d: ArticlesApiResponse) => {
+        const list = d.data ?? []
+        setArtikelList(list)
+        setTotalArtikel(d.total ?? list.length)
         setLoading(false)
       })
       .catch(() => setLoading(false))
   }, [])
 
-  const totalArtikel = artikelList.length
-  const today = new Date().toISOString().split('T')[0]
-  const artikelHariIni = artikelList.filter(a => a.tanggal === today).length
+  const publishedCount = artikelList.filter((a) => a.status === 'published').length
+  const draftCount = artikelList.filter((a) => a.status !== 'published').length
 
   const stats = [
-    { label: 'Total Artikel', value: loading ? '...' : totalArtikel, icon: FileText, href: '/admin/artikel' },
-    { label: 'Terbit Hari Ini', value: loading ? '...' : artikelHariIni, icon: FileText, href: '/admin/artikel' },
-    { label: 'Auto-post Aktif', value: '07:00 WIB', icon: Clock, href: '/admin/jadwal' },
-    { label: 'Kategori', value: '8', icon: Folder, href: '/admin/kategori' },
+    {
+      label: loading ? 'Total Artikel' : `Total Artikel (${draftCount} Draft)`,
+      value: loading ? '...' : totalArtikel,
+      icon: FileText,
+      href: '/admin/artikel',
+    },
+    {
+      label: 'Artikel Published',
+      value: loading ? '...' : publishedCount,
+      icon: FileText,
+      href: '/admin/artikel',
+    },
+    {
+      label: 'Mode Auto-Post',
+      value: 'Draft-First',
+      icon: Clock,
+      href: '/admin/jadwal',
+    },
+    {
+      label: 'Kategori Aktif',
+      value: String(KATEGORI_LIST.length),
+      icon: Folder,
+      href: '/admin/kategori',
+    },
   ]
 
   const menuUtama = [
     {
+      href: '/admin/artikel/baru',
+      icon: PenSquare,
+      judul: 'Tulis Artikel Manual',
+      deskripsi: 'Tulis & terbitkan artikel langsung ke Cloudflare D1 + upload foto Cloudinary',
+      accent: 'border-aqua-glow/40 hover:border-aqua-glow/70',
+    },
+    {
       href: '/admin/generate',
       icon: Sparkles,
-      judul: 'Generate Artikel',
-      deskripsi: 'Buat artikel baru dengan AI (Groq + Cloudflare AI)',
+      judul: 'Generate Artikel AI',
+      deskripsi: 'Buat draf artikel dengan Groq AI + gambar tersimpan di Cloudinary',
       accent: 'border-aqua-glow/30 hover:border-aqua-glow/60',
     },
     {
       href: '/admin/jadwal',
       icon: Calendar,
       judul: 'Jadwal Auto-Post',
-      deskripsi: 'Atur jadwal posting otomatis harian',
+      deskripsi: 'Kelola antrian topik otomatis ke Cloudflare D1 (Draft)',
       accent: 'border-accent/30 hover:border-accent/60',
     },
     {
@@ -94,7 +140,7 @@ export default function AdminDashboard() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-white">Dashboard</h1>
         <p className="text-white/50 text-xs mt-0.5">
-          Selamat datang di panel admin Aplesi
+          Selamat datang di panel admin Aplesi — CMS Cloudflare D1 &amp; Cloudinary
         </p>
       </div>
 
@@ -156,30 +202,39 @@ export default function AdminDashboard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-white/10">
-              {artikelList.slice(0, 5).map((artikel) => (
-                <tr key={artikel.slug} className="hover:bg-white/5 transition-colors">
-                  <td className="px-3 py-2.5">
-                    <Link
-                      href={`/artikel/${artikel.slug}`}
-                      target="_blank"
-                      className="text-white hover:text-aqua-glow font-medium line-clamp-1 transition-colors"
-                    >
-                      {artikel.judul}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-2.5 text-white/50 hidden md:table-cell">
-                    {artikel.kategori}
-                  </td>
-                  <td className="px-3 py-2.5 text-white/50 hidden md:table-cell">
-                    {artikel.tanggal}
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <span className="inline-flex items-center rounded-full bg-aqua-glow/15 px-2 py-0.5 text-[10px] font-medium text-aqua-glow">
-                      Published
-                    </span>
-                  </td>
-                </tr>
-              ))}
+              {artikelList.slice(0, 5).map((artikel) => {
+                const isPublished = artikel.status === 'published'
+                return (
+                  <tr key={artikel.slug} className="hover:bg-white/5 transition-colors">
+                    <td className="px-3 py-2.5">
+                      <Link
+                        href={isPublished ? `/artikel/${artikel.slug}` : `/admin/artikel/${artikel.slug}`}
+                        target={isPublished ? '_blank' : undefined}
+                        className="text-white hover:text-aqua-glow font-medium line-clamp-1 transition-colors"
+                      >
+                        {artikel.judul}
+                      </Link>
+                    </td>
+                    <td className="px-3 py-2.5 text-white/50 hidden md:table-cell">
+                      {artikel.kategori}
+                    </td>
+                    <td className="px-3 py-2.5 text-white/50 hidden md:table-cell">
+                      {artikel.tanggal}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                          isPublished
+                            ? 'bg-emerald-400/15 text-emerald-300'
+                            : 'bg-amber-400/15 text-amber-300'
+                        }`}
+                      >
+                        {isPublished ? 'Published' : 'Draft'}
+                      </span>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>

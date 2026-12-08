@@ -186,7 +186,7 @@ export default function JadwalPage() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-white">Jadwal Auto-Post</h1>
         <p className="text-white/60 text-sm mt-1">
-          Atur jadwal posting otomatis harian via GitHub Actions
+          Atur antrian topik dan jadwal generate artikel otomatis langsung ke Cloudflare D1 (Draft) + Cloudinary CDN
         </p>
       </div>
 
@@ -223,7 +223,7 @@ export default function JadwalPage() {
               disabled={!autoPostAktif}
             />
             <p className="text-xs text-white/40 mt-1.5">
-              GitHub Actions berjalan di UTC — {jamAutoPost} WIB = jam {String(parseInt(jamAutoPost) - 7).padStart(2, '0')}:00 UTC
+              Konversi zona waktu UTC — {jamAutoPost} WIB = jam {String((parseInt(jamAutoPost, 10) - 7 + 24) % 24).padStart(2, '0')}:00 UTC
             </p>
           </div>
 
@@ -251,12 +251,12 @@ export default function JadwalPage() {
         </div>
 
         <div className="rounded-lg border border-accent/30 bg-accent/10 p-4 text-sm text-white/80">
-          <strong className="text-white font-bold">Cron expression saat ini:</strong>{' '}
+          <strong className="text-white font-bold">Cron expression referensi (UTC):</strong>{' '}
           <code className="bg-white/10 border border-white/20 px-2 py-1 rounded font-mono text-aqua-glow">
-            0 {String(parseInt(jamAutoPost) - 7).padStart(2, '0')} * * {hariAktif.map(h => HARI.indexOf(h) + 1).sort().join(',')}
+            0 {String((parseInt(jamAutoPost, 10) - 7 + 24) % 24).padStart(2, '0')} * * {hariAktif.map(h => HARI.indexOf(h) + 1).sort().join(',')}
           </code>
           <p className="mt-2 text-xs text-white/50">
-            Update nilai ini di <code className="bg-white/10 px-1 rounded">.github/workflows/auto-post.yml</code> → schedule → cron
+            Pengaturan antrian tersimpan di Cloudflare KV. Setiap eksekusi menyimpan artikel sebagai <strong>Draft</strong> di Cloudflare D1 dengan gambar di Cloudinary CDN untuk ditinjau editor sebelum terbit.
           </p>
         </div>
 
@@ -456,22 +456,19 @@ export default function JadwalPage() {
         )}
       </div>
 
-      {/* Info GitHub Actions */}
+      {/* Info Alur Auto-Post D1 + Cloudinary */}
       <div className="rounded-xl border border-accent/30 bg-accent/10 p-5 text-sm">
         <div className="flex items-start gap-3">
           <Info className="h-5 w-5 text-accent shrink-0 mt-0.5" />
           <div>
-            <h3 className="font-bold text-white mb-2">Cara Kerja Auto-Post</h3>
+            <h3 className="font-bold text-white mb-2">Cara Kerja Auto-Post (Cloudflare D1 + Cloudinary)</h3>
             <ol className="space-y-1 text-white/70 list-decimal list-inside">
-              <li>GitHub Actions berjalan sesuai jadwal cron</li>
-              <li>Script memanggil Groq API → generate artikel otomatis</li>
-              <li>Cloudflare AI generate gambar thumbnail</li>
-              <li>Artikel di-commit ke repo GitHub sebagai file <code className="bg-white/10 px-1 rounded">.md</code></li>
-              <li>Cloudflare Pages auto-deploy → artikel langsung live</li>
+              <li>Topik dari antrian dijalankan langsung dari panel ini atau pemicu terjadwal</li>
+              <li>Sistem memanggil Groq API untuk menyusun draf artikel terstruktur</li>
+              <li>AI Image Generator membuat gambar utama lalu mengunggahnya ke <strong>Cloudinary CDN</strong></li>
+              <li>Artikel langsung tersimpan ke database <strong>Cloudflare D1</strong> dengan status <strong>Draft</strong> (aman bagi review Google AdSense)</li>
+              <li>Editor meninjau, menyunting, dan menerbitkan artikel dari menu <strong>Semua Artikel</strong> secara instan tanpa rebuild</li>
             </ol>
-            <p className="mt-3 text-xs text-white/50">
-              Untuk mengubah jadwal permanen: edit <code className="bg-white/10 px-1 rounded">.github/workflows/auto-post.yml</code> → <code>schedule.cron</code>
-            </p>
           </div>
         </div>
       </div>

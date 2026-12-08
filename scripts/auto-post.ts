@@ -1,6 +1,6 @@
 // @ts-nocheck
 // scripts/auto-post.ts
-// Script yang dijalankan oleh GitHub Actions setiap hari
+// Script otomatisasi pembuatan draft artikel AI (D1 + Cloudinary)
 
 import dotenv from 'dotenv'
 import path from 'path'
@@ -9,8 +9,6 @@ import path from 'path'
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') })
 dotenv.config()
 
-import { writeFile, mkdir } from 'fs/promises'
-import { join } from 'path'
 import Groq from 'groq-sdk'
 import { marked } from 'marked'
 import { generateArticleV2 } from '../lib/ai/generator/orchestrator'
@@ -710,34 +708,7 @@ async function main() {
       const wordCount = artikel.konten ? artikel.konten.split(/\s+/).filter(Boolean).length : 0
       const waktuBaca = Math.max(1, Math.ceil(wordCount / 200))
 
-      // Buat file markdown dengan frontmatter
-      const frontmatter = `---
-judul: "${artikel.judul}"
-slug: "${slug}"
-ringkasan: "${artikel.ringkasan}"
-gambar: "${gambarPath}"
-kategori: "${artikel.kategori || 'Pembenihan'}"
-tags: [${artikel.tags.map(t => `"${t}"`).join(', ')}]
-penulis: "Tim Redaksi APLESI"
-tanggal: "${tanggal}"
-waktu_baca: ${waktuBaca}
-status: "draft"
-seoTitle: "${artikel.seoTitle}"
-seoDesc: "${artikel.seoDesc}"
----
-
-${artikel.konten}`
-
-      try {
-        const artikelDir = join(process.cwd(), 'content', 'artikel')
-        await mkdir(artikelDir, { recursive: true })
-        await writeFile(join(artikelDir, `${slug}.md`), frontmatter)
-        console.log(`✅ Artikel disimpan: ${slug}.md (waktu baca: ${waktuBaca} mnt)`)
-      } catch (fsErr: any) {
-        console.warn(`⚠️ Gagal simpan file .md (lingkungan read-only):`, fsErr.message)
-      }
-
-      // Pre-render markdown → HTML dan simpan ke D1
+      // Pre-render markdown → HTML dan simpan langsung ke Cloudflare D1 sebagai DRAFT (tanpa file .md lokal)
       try {
         const kontenHtml = renderMarkdown(artikel.konten)
         await d1Insert(slug, artikel, gambarPath, tanggal, kontenHtml, waktuBaca)

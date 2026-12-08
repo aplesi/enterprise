@@ -17,16 +17,6 @@ function normalizeImageUrl(url?: string | null): string | null {
   if (!url) return null
   const trimmed = url.trim()
   if (!trimmed) return null
-  // URL eksternal (termasuk Cloudinary https://res.cloudinary.com/...) langsung dirender bersih
-  if (/^https?:\/\/res\.cloudinary\.com\//i.test(trimmed)) {
-    return trimmed
-  }
-  // Normalisasi URL jsdelivr legacy ke path internal Cloudflare Assets /images/...
-  const jsdelivrPattern = /^https?:\/\/cdn\.jsdelivr\.net\/gh\/[^/]+\/[^/]+@main\/public\/(.*)$/i
-  const match = trimmed.match(jsdelivrPattern)
-  if (match && match[1]) {
-    return `/${match[1]}`
-  }
   return trimmed
 }
 
@@ -48,7 +38,7 @@ export function ArticleImageWithFallback({
   }, [src])
 
   const handleError = () => {
-    // Langsung tampilkan fallback visual bersih tanpa memanggil raw.githubusercontent.com
+    // Langsung tampilkan fallback visual bersih bila gambar gagal dimuat
     setHasError(true)
   }
 

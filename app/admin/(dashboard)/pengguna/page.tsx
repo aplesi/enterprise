@@ -349,7 +349,7 @@ export default function PenggunaPage() {
             <strong className="text-white font-bold">Keamanan:</strong>{' '}
             <span className="text-white/70">
               Pastikan setiap pengguna menggunakan password unik dan kuat.
-              Untuk production, aktifkan Two-Factor Authentication (2FA) via NextAuth dengan provider Google atau GitHub.
+              Untuk keamanan produksi, lindungi akses panel admin dengan Cloudflare Access (Zero Trust) dan lakukan rotasi password admin secara berkala.
             </span>
           </div>
         </div>

@@ -3,9 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "npm run generate:artikel && next dev",
-    "generate:artikel": "node scripts/generate-artikel-data.mjs",
-    "prebuild": "npm run generate:artikel",
+    "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
@@ -13,7 +11,7 @@
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && mv wrangler.jsonc wrangler.jsonc.bak && wrangler pages deploy .open-next --project-name=enterprise; mv wrangler.jsonc.bak wrangler.jsonc",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
-    "auto-post": "node scripts/auto-post.mjs",
+    "auto-post": "npx tsx scripts/auto-post.ts",
     "test": "vitest run",
     "test:fast": "vitest run --run",
     "test:bench": "vitest bench"

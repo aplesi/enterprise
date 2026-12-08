@@ -67,7 +67,6 @@ describe('generateArtikel Phase 2 integration', () => {
     delete process.env.CF_ACCOUNT_ID
     delete process.env.CF_API_TOKEN
     delete process.env.CF_KV_NAMESPACE_ID
-    delete process.env.GITHUB_TOKEN
   })
 
   afterEach(() => {
@@ -205,7 +204,6 @@ describe('POST /api/generate/artikel/publish sanitization & truncation', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     process.env = { ...originalEnv }
-    delete process.env.GITHUB_TOKEN
   })
 
   afterEach(() => {
@@ -235,7 +233,7 @@ describe('POST /api/generate/artikel/publish sanitization & truncation', () => {
           seoDesc:
             'Deskripsi SEO melebihi seratus enam puluh karakter untuk menguji apakah endpoint publish memotong teks pada batas kata terdekat tanpa memotong kata secara sembarangan di akhir kalimat.',
           imagePrompt: 'farmer feeding tilapia from outside pond',
-          gambarUrl: 'https://cdn.jsdelivr.net/gh/aplesi/enterprise@main/public/images/artikel/test.jpg',
+          gambarUrl: 'https://res.cloudinary.com/aplesi/image/upload/f_auto,q_auto/v1/aplesi/artikel/test.webp',
         },
       }),
     })

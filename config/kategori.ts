@@ -1,14 +1,11 @@
 // config/kategori.ts
 // Satu-satunya sumber kebenaran untuk taksonomi kategori artikel.
 //
-// PENTING: field `nama` harus PERSIS SAMA dengan value `kategori` di
-// frontmatter setiap file .md di content/artikel/ -- ini yang dipakai
-// untuk filter & pencocokan artikel (lib/db/artikel.ts).
+// PENTING: field `nama` harus PERSIS SAMA dengan kolom `kategori` di tabel
+// `artikel` Cloudflare D1 — ini yang dipakai untuk filter & pencocokan artikel
+// di `lib/db/artikel.ts`, halaman kategori publik, panel admin, dan sitemap.
 //
-// Sebelumnya daftar ini terduplikasi di 5 tempat berbeda (artikel/page.tsx,
-// kategori/[slug]/page.tsx, admin/generate, admin/jadwal, sitemap.ts) --
-// itu yang menyebabkan bug filter kategori tidak pernah match (commit
-// be61e68). Jangan duplikasi lagi -- semua tempat WAJIB import dari sini.
+// Jangan duplikasi daftar kategori di file lain — semua tempat WAJIB import dari sini.
 
 export interface KategoriInfo {
   nama: string

@@ -214,15 +214,15 @@ describe('Technical SEO Indexing & Crawlability Fixes', () => {
   })
 
   describe('5. Scripts URL standardization and deprecated ping removal', () => {
-    it('scripts/auto-post.ts menggunakan apex domain aplesi.my.id', () => {
+    it('scripts/auto-post.ts menggunakan apex domain aplesi.my.id dan bebas ping sitemap usang', () => {
       const content = fs.readFileSync(path.join(process.cwd(), 'scripts/auto-post.ts'), 'utf-8')
       expect(content).not.toContain('https://www.aplesi.my.id')
+      expect(content).not.toContain('google.com/ping?sitemap')
     })
 
-    it('scripts/generate-berita-artikel.mjs tidak mengandung www.aplesi.my.id dan menghapus ping sitemap google', () => {
-      const content = fs.readFileSync(path.join(process.cwd(), 'scripts/generate-berita-artikel.mjs'), 'utf-8')
-      expect(content).not.toContain('www.aplesi.my.id')
-      expect(content).not.toContain('google.com/ping?sitemap')
+    it('script legacy berita GitHub (scripts/generate-berita-artikel.mjs) telah dihapus', () => {
+      const legacyPath = path.join(process.cwd(), 'scripts/generate-berita-artikel.mjs')
+      expect(fs.existsSync(legacyPath)).toBe(false)
     })
   })
 })

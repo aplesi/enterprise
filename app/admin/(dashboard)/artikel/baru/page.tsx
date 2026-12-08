@@ -171,7 +171,7 @@ export default function TulisArtikelBaruPage() {
               Tulis Artikel Manual
             </h1>
             <p className="text-xs text-white/50 mt-0.5">
-              Simpan langsung ke Cloudflare D1 + gambar Cloudinary tanpa perlu deploy ulang GitHub
+              Simpan langsung ke Cloudflare D1 + media Cloudinary (langsung aktif tanpa rebuild)
             </p>
           </div>
         </div>

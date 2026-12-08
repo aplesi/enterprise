@@ -622,7 +622,7 @@ export function validateAndSanitizeArticle(
 
 /**
  * Standar Pre-Publish Quality Gate APLESI Enterprise:
- * Memvalidasi kepatuhan format sebelum publish ke D1/GitHub Pages:
+ * Memvalidasi kepatuhan format sebelum publish ke Cloudflare D1:
  * 1. Sanitasi kebocoran formula inline LaTeX (\text, \frac, $, dll).
  * 2. Memastikan adanya minimal 1 blok ringkasan intisari (> [!NOTE] atau > [!IMPORTANT]).
  * 3. Memastikan adanya minimal 1 tabel Markdown (| Kolom |).

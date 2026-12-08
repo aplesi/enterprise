@@ -26,9 +26,6 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Generate Data Artikel
-        run: npm run generate:artikel
-
       - name: Build OpenNext
         run: npm run pages:build
         env:

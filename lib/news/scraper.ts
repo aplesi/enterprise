@@ -135,7 +135,7 @@ export async function scrapeBeritaPerikanan(): Promise<HasilScrape> {
  * Dijalankan oleh cron script secara periodik.
  *
  * Hybrid image pipeline:
- * - Ada imageUrl dari RSS? → download & simpan ke GitHub (0 AI call)
+ * - Ada imageUrl dari RSS? → download & simpan ke Cloudinary (0 AI call)
  * - Tidak ada imageUrl? → generate via FLUX-1 (2 AI call: Groq prompt + FLUX-1)
  */
 export async function scrapeAndSaveToDB(): Promise<{ inserted: number; total: number }> {
