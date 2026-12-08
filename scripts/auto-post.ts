@@ -167,7 +167,7 @@ async function d1Insert(slug, artikel, gambarPath, tanggal, kontenHtml, waktuBac
         waktuBaca || 5,
         artikel.seoTitle || null,
         artikel.seoDesc || null,
-        'published',
+        'draft',
       ],
     }),
   })
@@ -761,7 +761,7 @@ tags: [${artikel.tags.map(t => `"${t}"`).join(', ')}]
 penulis: "Tim Redaksi APLESI"
 tanggal: "${tanggal}"
 waktu_baca: ${waktuBaca}
-status: "published"
+status: "draft"
 seoTitle: "${artikel.seoTitle}"
 seoDesc: "${artikel.seoDesc}"
 ---
@@ -781,13 +781,10 @@ ${artikel.konten}`
       try {
         const kontenHtml = renderMarkdown(artikel.konten)
         await d1Insert(slug, artikel, gambarPath, tanggal, kontenHtml, waktuBaca)
-        console.log(`✅ Artikel disimpan ke D1: ${slug} (waktu_baca: ${waktuBaca})`)
-
-        // Instant Indexing Ping: Notifikasi ke Google, Bing, Perplexity & ChatGPT Search
-        const publishedUrl = `https://aplesi.my.id/artikel/${slug}`
-        await notifySearchEngines(publishedUrl)
+        console.log(`✅ Artikel disimpan ke D1 sebagai DRAFT (menunggu review redaksi): ${slug} (waktu_baca: ${waktuBaca})`)
+        // Jangan ping search engine (notifySearchEngines) selama status masih 'draft'
       } catch (err: any) {
-        console.warn(`⚠️ Gagal simpan ke D1 atau ping search engines:`, err.message)
+        console.warn(`⚠️ Gagal simpan ke D1:`, err.message)
       }
     } catch (err: any) {
       console.error(`❌ Error generate artikel ${i + 1}:`, err.message)

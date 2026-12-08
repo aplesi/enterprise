@@ -12,7 +12,7 @@ export async function GET(
 ) {
   try {
     const { slug } = await params
-    const artikel = await getArtikelBySlug(slug)
+    const artikel = await getArtikelBySlug(slug, { includeDrafts: true })
     
     if (!artikel) {
       return NextResponse.json({ success: false, error: 'Artikel tidak ditemukan' }, { status: 404 })
@@ -35,7 +35,7 @@ export async function PUT(
     const body = await request.json()
     
     // 1. Ambil artikel lama dari D1 untuk memastikan file masih ada
-    const artikelLama = await getArtikelBySlug(slug)
+    const artikelLama = await getArtikelBySlug(slug, { includeDrafts: true })
     if (!artikelLama) {
       return NextResponse.json({ success: false, error: 'Artikel tidak ditemukan' }, { status: 404 })
     }

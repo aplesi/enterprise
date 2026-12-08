@@ -1,76 +1,105 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ShieldCheck, BookOpenCheck, Users, Mail } from 'lucide-react'
+import { ShieldCheck, BookOpenCheck, Users, Mail, CheckCircle2 } from 'lucide-react'
+import { PENULIS_LIST } from '@/config/penulis'
 
 export const metadata: Metadata = {
   title: 'Tentang Kami — APLESI',
-  description: 'Mengenal lebih dekat APLESI, tim redaksi, dan standar editorial portal edukasi budidaya lele serta perikanan air tawar Indonesia.',
+  description:
+    'Mengenal Asosiasi Pembudidaya Ikan Seluruh Indonesia (APLESI), tim redaksi manusia (Andi, Bujang, Dian), serta pedoman editorial dan verifikasi fakta kami.',
+  alternates: { canonical: 'https://aplesi.my.id/tentang-kami' },
 }
 
 export default function TentangKamiPage() {
+  const editorManusia = PENULIS_LIST.filter((p) => p.tipe === 'Person')
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
       <h1 className="text-3xl sm:text-4xl font-black text-gray-900 mb-6">Tentang Kami</h1>
 
       <div className="prose max-w-none">
         <p className="text-lg text-gray-700 leading-relaxed mb-8">
-          APLESI (Asosiasi Peternak Lele Seluruh Indonesia) hadir sebagai portal informasi, inovasi, dan edukasi bagi para pembudidaya ikan air tawar, khususnya lele, di seluruh Indonesia.
+          <strong>APLESI (Asosiasi Pembudidaya Ikan Seluruh Indonesia)</strong> adalah portal edukasi, informasi teknis, dan referensi praktik terbaik budidaya ikan air tawar serta krustasea bagi pembudidaya di seluruh Indonesia.
         </p>
 
         <h2>Visi &amp; Misi</h2>
         <p>
-          Kami bertujuan menjadi rujukan terpercaya bagi pembudidaya ikan di Indonesia untuk mencapai kemandirian, efisiensi pakan, dan hasil panen yang optimal melalui penerapan Cara Budidaya Ikan yang Baik (CBIB).
+          Kami bertujuan menjadi rujukan tepercaya bagi pembudidaya ikan di Indonesia untuk mencapai kemandirian produksi, efisiensi pakan, dan hasil panen optimal melalui penerapan <em>Cara Budidaya Ikan yang Baik</em> (CBIB).
         </p>
         <ul>
-          <li><strong>Edukasi Berkelanjutan:</strong> Menyajikan panduan teknis langkah demi langkah yang mudah dipahami oleh peternak pemula hingga skala komersial.</li>
-          <li><strong>Inovasi Teknologi:</strong> Mendorong penerapan sistem bioflok, manajemen kualitas air terukur, serta formulasi pakan alternatif yang efisien.</li>
-          <li><strong>Pemberdayaan Ekonomi:</strong> Membantu peternak menekan angka FCR (<em>Feed Conversion Ratio</em>) dan tingkat mortalitas benih agar usaha budidaya lebih menguntungkan.</li>
+          <li><strong>Edukasi Berkelanjutan:</strong> Menyajikan panduan teknis terstruktur dari persiapan kolam, pembenihan, pembesaran, hingga panen dan pascapanen.</li>
+          <li><strong>Inovasi &amp; Efisiensi:</strong> Mendorong penerapan sistem bioflok, manajemen kualitas air terukur (pH, DO, amonia, nitrit), serta formulasi pakan alternatif yang ekonomis.</li>
+          <li><strong>Pemberdayaan Pembudidaya:</strong> Membantu peternak menekan angka FCR (<em>Feed Conversion Ratio</em>), menurunkan mortalitas benih, dan menyusun perhitungan usaha (BEP) yang realistis.</li>
         </ul>
 
-        <h2>Profil Tim Redaksi &amp; Praktisi</h2>
+        <h2>Tim Redaksi &amp; Editor Teknis</h2>
         <p>
-          Seluruh materi edukasi di APLESI disusun dan ditinjau oleh tim lintas peran untuk memastikan akurasi teknis sebelum dipublikasikan:
+          Seluruh artikel panduan di APLESI disusun, disunting, dan ditinjau oleh tim editor dan praktisi budidaya kami sebelum dipublikasikan:
         </p>
       </div>
 
       <div className="mt-6 mb-10 grid grid-cols-1 md:grid-cols-3 gap-5">
+        {editorManusia.map((editor) => (
+          <div key={editor.slug} className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm flex flex-col justify-between">
+            <div>
+              <div className="w-11 h-11 rounded-full bg-green-100 text-green-800 font-bold text-lg flex items-center justify-center mb-3">
+                {editor.nama.charAt(0)}
+              </div>
+              <h3 className="text-base font-bold text-gray-900">{editor.nama}</h3>
+              <p className="text-xs font-semibold text-green-700 mt-0.5 mb-2">{editor.spesialisasi}</p>
+              <p className="text-sm text-gray-600 leading-relaxed">{editor.bio}</p>
+            </div>
+            <div className="mt-4 pt-3 border-t border-gray-100">
+              <Link
+                href={`/penulis/${editor.slug}`}
+                className="text-xs font-semibold text-blue-600 hover:underline"
+              >
+                Lihat profil &amp; artikel {editor.nama} →
+              </Link>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="prose max-w-none">
+        <h2>Pedoman Editorial &amp; Verifikasi Fakta</h2>
+        <p>
+          Untuk menjaga kualitas dan keandalan informasi teknis di <strong>aplesi.my.id</strong>, setiap panduan melewati standar editorial berikut:
+        </p>
+      </div>
+
+      <div className="mt-4 mb-10 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
-          <Users className="h-6 w-6 text-blue-600 mb-3" />
-          <h3 className="text-base font-bold text-gray-900 mb-1.5">Tim Redaksi APLESI</h3>
-          <p className="text-sm text-gray-600 leading-relaxed">
-            Bertanggung jawab menyusun struktur panduan, menyunting bahasa agar mudah dipahami pembudidaya pemula, dan menjaga konsistensi materi.
+          <BookOpenCheck className="h-5 w-5 text-blue-600 mb-2.5" />
+          <h3 className="text-sm font-bold text-gray-900 mb-1">Rujukan Standar SNI &amp; KKP</h3>
+          <p className="text-xs text-gray-600 leading-relaxed">
+            Parameter kualitas air, kepadatan tebar, dan nutrisi pakan merujuk pada pedoman CBIB, SNI akuakultur, serta pengalaman praktik kolam rakyat.
           </p>
         </div>
-
         <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
-          <BookOpenCheck className="h-6 w-6 text-blue-600 mb-3" />
-          <h3 className="text-base font-bold text-gray-900 mb-1.5">Praktisi &amp; Konsultan Kolam</h3>
-          <p className="text-sm text-gray-600 leading-relaxed">
-            Meninjau aspek teknis lapangan seperti padat tebar, manajemen kualitas air (pH, amonia, oksigen), pemijahan, serta penanganan penyakit ikan.
+          <ShieldCheck className="h-5 w-5 text-blue-600 mb-2.5" />
+          <h3 className="text-sm font-bold text-gray-900 mb-1">Verifikasi Editor Manusia</h3>
+          <p className="text-xs text-gray-600 leading-relaxed">
+            Setiap naskah—termasuk draf yang dibantu perangkat penulisan—ditinjau ulang oleh editor manusia untuk mengecek hitungan FCR/BEP, dosis, dan akurasi biologis sebelum terbit.
           </p>
         </div>
-
         <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
-          <ShieldCheck className="h-6 w-6 text-blue-600 mb-3" />
-          <h3 className="text-base font-bold text-gray-900 mb-1.5">Editor Kualitas &amp; Referensi</h3>
-          <p className="text-sm text-gray-600 leading-relaxed">
-            Memverifikasi rujukan standar perikanan, memperbarui artikel lama secara berkala, dan memastikan kepatuhan informasi terhadap pedoman publikasi.
+          <CheckCircle2 className="h-5 w-5 text-blue-600 mb-2.5" />
+          <h3 className="text-sm font-bold text-gray-900 mb-1">Kebijakan Koreksi Terbuka</h3>
+          <p className="text-xs text-gray-600 leading-relaxed">
+            Pembaca dapat melaporkan kekeliruan teknis melalui email redaksi. Artikel yang diperbarui akan menampilkan tanggal pembaruan terbaru secara transparan.
           </p>
         </div>
       </div>
 
       <div className="prose max-w-none">
-        <h2>Standar Editorial &amp; Verifikasi Konten</h2>
         <p>
-          Setiap panduan di APLESI disusun berdasarkan praktik budidaya yang teruji, literatur akuakultur, serta standar teknis perikanan air tawar. Kami menghindari klaim hasil panen yang berlebihan tanpa dasar teknis dan secara berkala meninjau ulang artikel agar tetap relevan dengan kondisi lapangan.
-        </p>
-        <p>
-          Untuk menjaga transparansi, informasi mengenai batasan tanggung jawab teknis dapat dibaca di halaman <Link href="/disclaimer">Disclaimer</Link>, serta pengelolaan data pengunjung di halaman <Link href="/privacy-policy">Privacy Policy</Link>.
+          Informasi mengenai batasan tanggung jawab teknis dapat dibaca di halaman <Link href="/disclaimer">Disclaimer</Link>, serta kebijakan pengelolaan data pengunjung dan periklanan di halaman <Link href="/privacy-policy">Kebijakan Privasi</Link>.
         </p>
 
         <h2>Kontak Redaksi Resmi</h2>
         <p>
-          Apabila Anda menemukan kekeliruan teknis pada artikel, ingin mengajukan koreksi data, atau menjalin kerja sama edukasi, silakan hubungi tim redaksi kami melalui saluran resmi:
+          Untuk pertanyaan teknis, usulan koreksi data, atau kerja sama edukasi perikanan, silakan hubungi meja redaksi Asosiasi Pembudidaya Ikan Seluruh Indonesia (APLESI):
         </p>
       </div>
 
@@ -78,18 +107,21 @@ export default function TentangKamiPage() {
         <div className="flex items-center gap-3">
           <Mail className="h-5 w-5 text-blue-600 shrink-0" />
           <div>
-            <div className="text-sm font-semibold text-gray-900">Email Redaksi &amp; Administrasi</div>
+            <div className="text-sm font-semibold text-gray-900">Email Redaksi &amp; Administrasi APLESI</div>
             <a href="mailto:admin@aplesi.my.id" className="text-sm text-blue-600 hover:underline">
               admin@aplesi.my.id
             </a>
           </div>
         </div>
-        <Link
-          href="/kontak"
-          className="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-gray-50 px-4 py-2 text-sm font-medium text-gray-800 hover:bg-gray-100 transition-colors"
-        >
-          Lihat Halaman Kontak
-        </Link>
+        <div className="flex items-center gap-2">
+          <Users className="h-4 w-4 text-gray-400 hidden sm:block" />
+          <Link
+            href="/kontak"
+            className="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-gray-50 px-4 py-2 text-sm font-medium text-gray-800 hover:bg-gray-100 transition-colors"
+          >
+            Lihat Halaman Kontak
+          </Link>
+        </div>
       </div>
     </div>
   )

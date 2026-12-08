@@ -2,61 +2,84 @@
 
 // components/ads/AdsenseAutoAds.tsx
 //
-// Auto Ads Google AdSense -- Google yang otomatis menentukan posisi iklan
-// paling potensial (lewat machine learning mereka) di seluruh halaman,
-// tanpa kita perlu atur slot manual satu-satu.
-//
-// Cara kerja:
-// 1. Ambil Publisher ID dari /api/ads-config (sumbernya: admin panel Settings)
-// 2. Kalau ada & formatnya valid, suntik <script> AdSense ke <head>
-//    (pakai document.createElement, BUKAN dangerouslySetInnerHTML --
-//    tag <script> yang di-inject lewat innerHTML tidak akan pernah
-//    dieksekusi browser, jadi harus lewat DOM API langsung)
-//
-// Catatan penting: selain kode ini terpasang, "Auto ads" juga harus
-// di-ON-kan dari akun Google AdSense (Ads → By site → Auto ads) --
-// itu bagian yang tidak bisa diatur lewat kode, murni pengaturan di
-// pihak Google.
+// Satu-satunya conditional loader script Google AdSense (`adsbygoogle.js`).
+// Hanya menyuntikkan script pada halaman konten publik valid (whitelist)
+// dan memblokir pemuatan pada halaman 404, Soft-404, noindex, admin,
+// OAuth callback, pencarian, berita scrape, produk kosong, atau kategori kosong.
 
 import { useEffect } from 'react'
+import { usePathname } from 'next/navigation'
 
 const SCRIPT_ID = 'aplesi-adsense-autoads'
+const DEFAULT_PUBLISHER_ID =
+  process.env.NEXT_PUBLIC_ADSENSE_ID || 'ca-pub-6392184859535334'
 
-export function AdsenseAutoAds() {
+const EXACT_ALLOWED_ROUTES = new Set([
+  '/',
+  '/artikel',
+  '/tentang-kami',
+  '/kontak',
+  '/privacy-policy',
+  '/disclaimer',
+])
+
+const PREFIX_ALLOWED_ROUTES = ['/artikel/', '/kategori/', '/penulis/']
+
+function isAllowedAdsensePath(pathname: string): boolean {
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+  if (EXACT_ALLOWED_ROUTES.has(normalized)) return true
+  return PREFIX_ALLOWED_ROUTES.some(
+    (prefix) => normalized.startsWith(prefix) && normalized.length > prefix.length
+  )
+}
+
+function isNonContentOrNoindexPage(pathname: string): boolean {
+  const robotsMeta =
+    document.querySelector('meta[name="robots"]')?.getAttribute('content') || ''
+  if (/noindex/i.test(robotsMeta)) return true
+
+  const googlebotMeta =
+    document.querySelector('meta[name="googlebot"]')?.getAttribute('content') || ''
+  if (/noindex/i.test(googlebotMeta)) return true
+
+  if (/404|tidak ditemukan/i.test(document.title || '')) return true
+
+  if (
+    pathname.startsWith('/kategori/') &&
+    document.body?.textContent?.includes('Belum ada artikel di kategori')
+  ) {
+    return true
+  }
+
+  return false
+}
+
+export function AdsenseAutoAds({
+  publisherId = DEFAULT_PUBLISHER_ID,
+}: {
+  publisherId?: string
+}) {
+  const pathname = usePathname()
+
   useEffect(() => {
-    let batal = false
+    if (!pathname || !isAllowedAdsensePath(pathname)) return
+    if (!/^ca-pub-\d{10,}$/.test(publisherId)) return
+    if (isNonContentOrNoindexPage(pathname)) return
 
-    fetch('/api/ads-config')
-      .then((res) => res.json())
-      .then((json) => {
-        if (batal) return
-        const publisherId: string = json?.data?.publisherId || ''
-        if (!publisherId) return
-
-        // Hindari duplikat kalau komponen ini re-mount atau script sudah ada di <head>
-        if (
-          document.getElementById(SCRIPT_ID) ||
-          document.querySelector('script[src*="pagead2.googlesyndication.com"]')
-        ) {
-          return
-        }
-
-        const script = document.createElement('script')
-        script.id = SCRIPT_ID
-        script.async = true
-        script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${publisherId}`
-        script.crossOrigin = 'anonymous'
-        document.head.appendChild(script)
-      })
-      .catch(() => {
-        // Diam-diam gagal -- iklan bukan fitur kritis, jangan sampai
-        // error di sini mengganggu pengalaman pengguna lain.
-      })
-
-    return () => {
-      batal = true
+    if (
+      document.getElementById(SCRIPT_ID) ||
+      document.querySelector('script[src*="pagead2.googlesyndication.com"]')
+    ) {
+      return
     }
-  }, [])
+
+    const script = document.createElement('script')
+    script.id = SCRIPT_ID
+    script.async = true
+    script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${publisherId}`
+    script.crossOrigin = 'anonymous'
+    document.head.appendChild(script)
+  }, [pathname, publisherId])
 
   return null
 }

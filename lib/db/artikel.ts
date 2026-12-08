@@ -117,11 +117,14 @@ export async function getArtikelTerbaru(n = 6): Promise<Artikel[]> {
   return results.map(rowToArtikel)
 }
 
-export async function getArtikelBySlug(slug: string): Promise<Artikel | undefined> {
-  const row = await queryFirst(
-    `SELECT * FROM artikel WHERE slug = ?`,
-    [slug]
-  )
+export async function getArtikelBySlug(
+  slug: string,
+  options: { includeDrafts?: boolean } = {}
+): Promise<Artikel | undefined> {
+  const sql = options.includeDrafts
+    ? `SELECT * FROM artikel WHERE slug = ?`
+    : `SELECT * FROM artikel WHERE slug = ? AND status = 'published'`
+  const row = await queryFirst(sql, [slug])
   return row ? rowToArtikel(row) : undefined
 }
 

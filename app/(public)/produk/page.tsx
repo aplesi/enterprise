@@ -1,32 +1,21 @@
 import { getAllProduk, getKategoriProduk } from '@/lib/db/produk'
 import Link from 'next/link'
-import { ShoppingBag, Star, ExternalLink } from 'lucide-react'
+import { permanentRedirect } from 'next/navigation'
+import { ShoppingBag, Star } from 'lucide-react'
 import type { Metadata } from 'next'
 
 export async function generateMetadata(): Promise<Metadata> {
-  let isKosong = false
-  try {
-    const produkList = await getAllProduk()
-    isKosong = produkList.length === 0
-  } catch {
-    isKosong = true
-  }
-
   return {
-    title: 'Produk Rekomendasi — Aplesi',
-    description: 'Produk peralatan budidaya ikan pilihan dan terverifikasi oleh Tim Aplesi',
-    ...(isKosong
-      ? {
-          robots: {
-            index: false,
-            follow: true,
-            googleBot: {
-              index: false,
-              follow: true,
-            },
-          },
-        }
-      : {}),
+    title: 'Produk Rekomendasi — APLESI',
+    description: 'Produk peralatan budidaya ikan pilihan dan terverifikasi oleh Tim APLESI',
+    robots: {
+      index: false,
+      follow: true,
+      googleBot: {
+        index: false,
+        follow: true,
+      },
+    },
   }
 }
 
@@ -36,17 +25,12 @@ function formatRupiah(n: number): string {
 
 export default async function ProdukPage() {
   const produkList = await getAllProduk()
-  const kategoriList = await getKategoriProduk()
 
   if (produkList.length === 0) {
-    return (
-      <div className="container mx-auto py-16 px-4 text-center">
-        <ShoppingBag className="h-16 w-16 text-white/20 mx-auto mb-4" />
-        <h1 className="text-3xl font-bold text-white mb-2">Produk Rekomendasi</h1>
-        <p className="text-white/50">Produk rekomendasi akan segera hadir. Pantau terus!</p>
-      </div>
-    )
+    permanentRedirect('/artikel')
   }
+
+  const kategoriList = await getKategoriProduk()
 
   return (
     <div className="container mx-auto py-12 px-4">

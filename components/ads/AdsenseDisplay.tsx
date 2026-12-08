@@ -3,6 +3,17 @@
 import { useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
 
+interface WindowWithAdsense extends Window {
+  adsbygoogle?: Array<Record<string, unknown>>
+}
+
+function isContainerVisible(el: HTMLElement | null): boolean {
+  if (!el) return false
+  if (el.offsetWidth <= 0 || el.offsetParent === null) return false
+  const style = window.getComputedStyle(el)
+  return style.display !== 'none' && style.visibility !== 'hidden'
+}
+
 export function AdsenseDisplay({
   client = 'ca-pub-6392184859535334',
   slot = '4847648907',
@@ -15,34 +26,43 @@ export function AdsenseDisplay({
   const pushedRef = useRef(false)
 
   useEffect(() => {
-    if (!insRef.current || pushedRef.current) return
+    const el = insRef.current
+    if (!el || pushedRef.current) return
 
-    // Tunggu sampai adsbygoogle.js tersedia (di-load oleh AdsenseAutoAds)
+    // Jangan pernah memanggil adsbygoogle.push({}) pada container tersembunyi (display: none / availableWidth=0)
+    if (!isContainerVisible(el)) return
+
     const pushAd = () => {
-      if (pushedRef.current) return
+      if (pushedRef.current || !isContainerVisible(insRef.current)) return
       try {
-        // @ts-expect-error Google Ads API
-        ;(window.adsbygoogle = window.adsbygoogle || []).push({})
+        const win = window as WindowWithAdsense
+        ;(win.adsbygoogle = win.adsbygoogle || []).push({})
         pushedRef.current = true
-      } catch (err) {
+      } catch (err: unknown) {
         console.error('AdSense display error:', err)
       }
     }
 
-    // Cek apakah script sudah siap
-    // @ts-expect-error Google Ads API
-    if (window.adsbygoogle && Array.isArray(window.adsbygoogle)) {
+    const win = window as WindowWithAdsense
+    if (win.adsbygoogle && Array.isArray(win.adsbygoogle)) {
       pushAd()
-    } else {
-      // Tunggu script siap (max 5 detik)
-      const interval = setInterval(() => {
-        // @ts-expect-error Google Ads API
-        if (window.adsbygoogle) {
-          clearInterval(interval)
-          pushAd()
-        }
-      }, 200)
-      setTimeout(() => clearInterval(interval), 5000)
+      return
+    }
+
+    // Tunggu script adsbygoogle.js siap (maksimal 5 detik)
+    const interval = setInterval(() => {
+      const currentWin = window as WindowWithAdsense
+      if (currentWin.adsbygoogle) {
+        clearInterval(interval)
+        pushAd()
+      }
+    }, 200)
+
+    const timeout = setTimeout(() => clearInterval(interval), 5000)
+
+    return () => {
+      clearInterval(interval)
+      clearTimeout(timeout)
     }
   }, [pathname])
 

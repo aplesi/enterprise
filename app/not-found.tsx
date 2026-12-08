@@ -3,7 +3,12 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Halaman Tidak Ditemukan (404) | Aplesi',
+  title: {
+    absolute: 'Halaman Tidak Ditemukan (404) | Aplesi',
+  },
+  alternates: {
+    canonical: null,
+  },
   robots: {
     index: false,
     follow: false,

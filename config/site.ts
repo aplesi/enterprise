@@ -2,13 +2,10 @@
 export const siteConfig = {
   name: 'Aplesi',
   fullName: 'Asosiasi Pembudidaya Ikan Seluruh Indonesia',
-  description: 'Portal budidaya ikan terlengkap di Indonesia. Tips, tutorial, dan panduan lengkap.',
+  description: 'Portal edukasi dan panduan teknis budidaya ikan air tawar Indonesia — Asosiasi Pembudidaya Ikan Seluruh Indonesia (APLESI).',
   url: 'https://aplesi.my.id',
   ogImage: 'https://aplesi.my.id/images/og-default.png',
-  links: {
-    facebook: 'https://facebook.com/aplesi',
-    instagram: 'https://instagram.com/aplesi',
-    youtube: 'https://youtube.com/@aplesi',
-  },
+  email: 'admin@aplesi.my.id',
+  links: {} as Record<string, string>,
   keywords: ['budidaya ikan', 'ternak ikan', 'ikan air tawar', 'kolam ikan', 'pakan ikan'],
 }

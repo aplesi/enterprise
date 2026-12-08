@@ -27,12 +27,25 @@ function parseSafeDate(dateStr?: string): Date {
   return isNaN(d.getTime()) ? new Date() : d
 }
 
+function getImageMimeType(url: string): string {
+  const cleanUrl = url.split('?')[0].toLowerCase()
+  if (cleanUrl.endsWith('.webp')) return 'image/webp'
+  if (cleanUrl.endsWith('.png')) return 'image/png'
+  if (cleanUrl.endsWith('.gif')) return 'image/gif'
+  return 'image/jpeg'
+}
+
 export async function GET() {
   const artikelList = await getRssData() // 50 artikel terbaru
 
   const rssItems = artikelList
-    .map(
-      (artikel) => `
+    .map((artikel) => {
+      const enclosureUrl = artikel.gambar
+        ? artikel.gambar.startsWith('http')
+          ? artikel.gambar
+          : SITE_URL + artikel.gambar
+        : ''
+      return `
     <item>
       <title><![CDATA[${escapeCdata(artikel.judul || '')}]]></title>
       <link>${SITE_URL}/artikel/${artikel.slug}</link>
@@ -42,14 +55,14 @@ export async function GET() {
       <author>redaksi@aplesi.my.id (${escapeCdata(artikel.penulis || 'Tim Redaksi APLESI')})</author>
       <category><![CDATA[${escapeCdata(artikel.kategori || '')}]]></category>
       ${(artikel.tags || []).map((tag) => `<category><![CDATA[${escapeCdata(tag)}]]></category>`).join('\n      ')}
-      ${artikel.gambar ? `<enclosure url="${escapeXmlAttr(artikel.gambar.startsWith('http') ? artikel.gambar : SITE_URL + artikel.gambar)}" type="image/jpeg" length="0" />` : ''}
+      ${enclosureUrl ? `<enclosure url="${escapeXmlAttr(enclosureUrl)}" type="${getImageMimeType(enclosureUrl)}" length="0" />` : ''}
       <content:encoded><![CDATA[
-        <img src="${escapeXmlAttr(artikel.gambar?.startsWith('http') ? artikel.gambar : SITE_URL + (artikel.gambar || ''))}" alt="${escapeXmlAttr(artikel.judul || '')}" />
+        <img src="${escapeXmlAttr(enclosureUrl || SITE_URL + '/images/og-default.png')}" alt="${escapeXmlAttr(artikel.judul || '')}" />
         <p>${artikel.ringkasan || ''}</p>
         <p><a href="${SITE_URL}/artikel/${artikel.slug}">Baca artikel lengkap →</a></p>
       ]]></content:encoded>
     </item>`
-    )
+    })
     .join('')
 
   const rss = `<?xml version="1.0" encoding="UTF-8"?>

@@ -17,8 +17,8 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Prompt gambar tidak boleh kosong' }, { status: 400 })
     }
 
-    // 1. Dapatkan data artikel saat ini (untuk validasi)
-    const artikel = await getArtikelBySlug(slug)
+    // 1. Dapatkan data artikel saat ini (termasuk draft untuk admin)
+    const artikel = await getArtikelBySlug(slug, { includeDrafts: true })
     if (!artikel) {
       return NextResponse.json({ success: false, error: 'Artikel tidak ditemukan' }, { status: 404 })
     }
@@ -75,10 +75,10 @@ export async function POST(
       data: { gambarUrl } 
     })
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error in API /api/admin/artikel/[slug]/image:', error)
     return NextResponse.json(
-      { success: false, error: error.message || 'Terjadi kesalahan internal server' }, 
+      { success: false, error: error instanceof Error ? error.message : 'Terjadi kesalahan internal server' }, 
       { status: 500 }
     )
   }

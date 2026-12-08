@@ -1,7 +1,6 @@
 // app/layout.tsx
 import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
-import Script from 'next/script'
 import './globals.css'
 import { AdsenseAutoAds } from '@/components/ads/AdsenseAutoAds'
 
@@ -48,14 +47,10 @@ export default function RootLayout({
   return (
     <html lang="id">
       <head>
-        <script
-          async
-          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_PUBLISHER_ID}`}
-          crossOrigin="anonymous"
-        />
+        <meta name="google-adsense-account" content={ADSENSE_PUBLISHER_ID} />
       </head>
       <body className={inter.className}>
-        <AdsenseAutoAds />
+        <AdsenseAutoAds publisherId={ADSENSE_PUBLISHER_ID} />
         {children}
       </body>
     </html>

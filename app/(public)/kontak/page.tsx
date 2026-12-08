@@ -1,20 +1,22 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { Mail, Clock, BookOpen } from 'lucide-react'
+import { Mail, Clock, BookOpen, ShieldCheck, Users } from 'lucide-react'
 
 export const metadata: Metadata = {
-  title: 'Kontak — APLESI',
-  description: 'Hubungi tim redaksi APLESI untuk pertanyaan budidaya, koreksi artikel, atau kerja sama edukasi.',
+  title: 'Kontak Redaksi — APLESI',
+  description:
+    'Hubungi meja redaksi Asosiasi Pembudidaya Ikan Seluruh Indonesia (APLESI) untuk pertanyaan budidaya, koreksi data teknis, atau kerja sama edukasi.',
+  alternates: { canonical: 'https://aplesi.my.id/kontak' },
 }
 
 export default function KontakPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
-      <h1 className="text-3xl sm:text-4xl font-black text-gray-900 mb-6">Hubungi Kami</h1>
+      <h1 className="text-3xl sm:text-4xl font-black text-gray-900 mb-6">Hubungi Redaksi APLESI</h1>
 
       <div className="prose max-w-none mb-10">
         <p className="text-lg text-gray-700 leading-relaxed">
-          Apakah Anda memiliki pertanyaan seputar budidaya ikan air tawar, ingin mengajukan koreksi teknis pada artikel, menjalin kerja sama edukasi, atau melaporkan kendala pada situs kami? Tim redaksi APLESI siap membantu Anda.
+          Apakah Anda memiliki pertanyaan seputar budidaya ikan air tawar, ingin mengajukan koreksi teknis pada artikel, menjalin kerja sama edukasi, atau melaporkan kendala pada situs <strong>Asosiasi Pembudidaya Ikan Seluruh Indonesia (APLESI)</strong>? Meja redaksi kami siap membantu Anda.
         </p>
       </div>
 
@@ -23,7 +25,7 @@ export default function KontakPage() {
           <Mail className="h-6 w-6 text-blue-600 mb-3" />
           <h2 className="text-lg font-bold text-gray-900 mb-2">Email Resmi Redaksi</h2>
           <p className="text-sm text-gray-600 mb-4 leading-relaxed">
-            Untuk pertanyaan umum, masukan konten, koreksi data teknis, serta tawaran kerja sama dan periklanan.
+            Untuk pertanyaan umum, masukan materi edukasi, permintaan koreksi data teknis, hak data pribadi (UU PDP), serta kerja sama publikasi.
           </p>
           <a
             href="mailto:admin@aplesi.my.id"
@@ -37,11 +39,40 @@ export default function KontakPage() {
           <Clock className="h-6 w-6 text-blue-600 mb-3" />
           <h2 className="text-lg font-bold text-gray-900 mb-2">Jam Operasional Redaksi</h2>
           <p className="text-sm text-gray-600 mb-4 leading-relaxed">
-            Pesan yang masuk melalui email akan kami tinjau dan balas pada hari kerja berikut:
+            Pesan yang masuk melalui email ditinjau dan dibalas oleh tim editor (Andi, Bujang, dan Dian) pada hari kerja berikut:
           </p>
           <span className="text-gray-900 font-semibold text-sm">
             Senin – Jumat (08:00 – 16:00 WIB)
           </span>
+        </div>
+      </div>
+
+      <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
+          <ShieldCheck className="h-6 w-6 text-green-600 mb-3" />
+          <h2 className="text-base font-bold text-gray-900 mb-2">Kebijakan Koreksi Konten Teknis</h2>
+          <p className="text-sm text-gray-600 leading-relaxed">
+            Menemukan kekeliruan rumus FCR/BEP, parameter kualitas air, atau rujukan SNI/KKP pada artikel kami? Kirimkan URL artikel beserta catatan perbaikannya ke <strong>admin@aplesi.my.id</strong> dengan subjek <em>[Koreksi Artikel]</em>. Redaksi akan memverifikasi dan menindaklanjuti dalam 2–3 hari kerja.
+          </p>
+        </div>
+
+        <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
+          <Users className="h-6 w-6 text-green-600 mb-3" />
+          <h2 className="text-base font-bold text-gray-900 mb-2">Tim Redaksi APLESI</h2>
+          <p className="text-sm text-gray-600 leading-relaxed mb-3">
+            Dikelola oleh meja redaksi <strong>Asosiasi Pembudidaya Ikan Seluruh Indonesia (APLESI)</strong> — portal edukasi akuakultur di Indonesia.
+          </p>
+          <div className="flex flex-wrap gap-2 text-xs font-semibold">
+            <Link href="/penulis/andi" className="px-2.5 py-1 rounded-full bg-green-50 text-green-700 hover:bg-green-100">
+              Andi (Pembenihan)
+            </Link>
+            <Link href="/penulis/bujang" className="px-2.5 py-1 rounded-full bg-green-50 text-green-700 hover:bg-green-100">
+              Bujang (Pakan &amp; Bioflok)
+            </Link>
+            <Link href="/penulis/dian" className="px-2.5 py-1 rounded-full bg-green-50 text-green-700 hover:bg-green-100">
+              Dian (Agribisnis &amp; Panen)
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -51,7 +82,7 @@ export default function KontakPage() {
           <div>
             <h3 className="text-base font-bold text-gray-900">Mencari Panduan Budidaya?</h3>
             <p className="text-sm text-gray-600 mt-1">
-              Temukan puluhan panduan teknis budidaya lele, sistem bioflok, manajemen air, dan penanganan penyakit ikan secara gratis.
+              Temukan panduan teknis budidaya lele, nila, patin, gurame, udang, dan lobster air tawar secara gratis.
             </p>
           </div>
         </div>

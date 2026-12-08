@@ -1,8 +1,6 @@
 // app/(public)/penulis/[nama]/page.tsx
-// Halaman profil penulis — bagian dari perbaikan E-E-A-T (Experience, Expertise,
-// Authoritativeness, Trustworthiness). Halaman ini adalah target dari author.url
-// di JSON-LD Article schema (lib/seo/index.ts), jadi harus benar-benar ada agar
-// tidak jadi broken link di mata crawler.
+// Halaman profil penulis & tim redaksi — penguatan E-E-A-T (Experience, Expertise,
+// Authoritativeness, Trustworthiness) untuk Asosiasi Pembudidaya Ikan Seluruh Indonesia (APLESI).
 
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
@@ -10,40 +8,25 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { getArtikelByPenulis } from '@/lib/db/artikel'
 import { formatTanggal } from '@/lib/utils'
+import { siteConfig } from '@/config/site'
+import { PENULIS_BY_SLUG, PENULIS_LIST } from '@/config/penulis'
 
 export const revalidate = 300 // cache 5 menit
+export const dynamicParams = false // Pastikan slug penulis tak dikenal langsung HTTP 404 (anti Soft-404)
 
-import { siteConfig } from '@/config/site'
-
-interface PenulisInfo {
-  nama: string
-  peran: string
-  bio: string
-  kredensial: string[]
-}
-
-// Profil penulis/tim redaksi. Tambahkan entri baru di sini kalau ada
-// kontributor lain di masa depan.
-const PENULIS_INFO: Record<string, PenulisInfo> = {
-  'tim-redaksi-aplesi': {
-    nama: 'Tim Redaksi APLESI',
-    peran: 'Redaksi — Asosiasi Pembudidaya Ikan Seluruh Indonesia',
-    bio: 'Tim Redaksi APLESI menyusun dan meninjau setiap panduan budidaya ikan di situs ini berdasarkan praktik lapangan anggota asosiasi, referensi teknis budidaya perikanan air tawar, dan masukan dari pembudidaya berpengalaman di berbagai daerah. Setiap artikel diperbarui secara berkala mengikuti perkembangan teknik budidaya.',
-    kredensial: [
-      'Berafiliasi dengan Asosiasi Pembudidaya Ikan Seluruh Indonesia (APLESI)',
-      'Konten disusun berdasarkan praktik budidaya nyata dari jaringan anggota asosiasi',
-      'Ditinjau ulang secara berkala untuk akurasi teknis',
-    ],
-  },
-}
+const PER_HALAMAN = 12
 
 export async function generateStaticParams() {
-  return Object.keys(PENULIS_INFO).map((nama) => ({ nama }))
+  return PENULIS_LIST.map((p) => ({ nama: p.slug }))
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ nama: string }> }): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ nama: string }>
+}): Promise<Metadata> {
   const { nama } = await params
-  const info = PENULIS_INFO[nama]
+  const info = PENULIS_BY_SLUG[nama]
   if (!info) notFound()
   return {
     title: `${info.nama} — Profil Penulis | ${siteConfig.name}`,
@@ -52,46 +35,85 @@ export async function generateMetadata({ params }: { params: Promise<{ nama: str
   }
 }
 
-export default async function PenulisPage({ params }: { params: Promise<{ nama: string }> }) {
+export default async function PenulisPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ nama: string }>
+  searchParams: Promise<{ halaman?: string }>
+}) {
   const { nama } = await params
-  const info = PENULIS_INFO[nama]
+  const sp = await searchParams
+  const info = PENULIS_BY_SLUG[nama]
   if (!info) notFound()
 
-  const artikelPenulis = await getArtikelByPenulis(info.nama)
+  const semuaArtikel = await getArtikelByPenulis(info.nama)
+  const totalArtikel = semuaArtikel.length
+  const totalHalaman = Math.max(1, Math.ceil(totalArtikel / PER_HALAMAN))
+  const halaman = Math.min(totalHalaman, Math.max(1, parseInt(sp.halaman || '1', 10) || 1))
+  const artikelTampil = semuaArtikel.slice((halaman - 1) * PER_HALAMAN, halaman * PER_HALAMAN)
 
-  const personJsonLd = JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'Person',
-    name: info.nama,
-    url: `${siteConfig.url}/penulis/${nama}`,
-    description: info.bio,
-    memberOf: {
-      '@type': 'Organization',
-      name: siteConfig.fullName,
-      url: siteConfig.url,
-    },
-    worksFor: {
-      '@type': 'Organization',
-      name: siteConfig.fullName,
-    },
-  })
+  const editorLain = PENULIS_LIST.filter((p) => p.tipe === 'Person' && p.slug !== info.slug)
+
+  const schemaJsonLd =
+    info.tipe === 'Person'
+      ? JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'Person',
+          name: info.nama,
+          jobTitle: info.peran,
+          url: `${siteConfig.url}/penulis/${nama}`,
+          description: info.bio,
+          knowsAbout: info.spesialisasi,
+          memberOf: {
+            '@type': 'Organization',
+            name: siteConfig.fullName,
+            url: siteConfig.url,
+          },
+          worksFor: {
+            '@type': 'Organization',
+            name: siteConfig.fullName,
+            url: siteConfig.url,
+          },
+        })
+      : JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'Organization',
+          name: info.nama,
+          url: `${siteConfig.url}/penulis/${nama}`,
+          description: info.bio,
+          parentOrganization: {
+            '@type': 'Organization',
+            name: siteConfig.fullName,
+            url: siteConfig.url,
+          },
+        })
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: personJsonLd }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: schemaJsonLd }} />
 
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        <nav className="flex items-center gap-2 text-sm text-gray-400 mb-6">
+      <div className="max-w-4xl mx-auto px-4 py-10">
+        <nav aria-label="breadcrumb" className="flex items-center gap-2 text-sm text-gray-400 mb-6">
           <Link href="/" className="hover:text-green-600">Beranda</Link>
           <span>›</span>
-          <span className="text-gray-600">Penulis</span>
+          <Link href="/tentang-kami" className="hover:text-green-600">Tim Redaksi</Link>
           <span>›</span>
           <span className="text-gray-600">{info.nama}</span>
         </nav>
 
-        <header className="mb-8 pb-8 border-b border-gray-100">
-          <h1 className="text-3xl font-bold text-gray-900 mb-1">{info.nama}</h1>
-          <p className="text-green-700 font-medium mb-4">{info.peran}</p>
+        <header className="mb-8 pb-8 border-b border-gray-200">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="w-14 h-14 shrink-0 rounded-full bg-green-100 text-green-800 font-black text-2xl flex items-center justify-center">
+              {info.nama.charAt(0)}
+            </div>
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900">{info.nama}</h1>
+              <p className="text-green-700 font-medium mt-0.5">{info.peran}</p>
+              <p className="text-xs text-gray-500 mt-1">Spesialisasi: {info.spesialisasi}</p>
+            </div>
+          </div>
+
           <p className="text-gray-600 leading-relaxed max-w-2xl">{info.bio}</p>
 
           <ul className="mt-5 space-y-2">
@@ -105,36 +127,107 @@ export default async function PenulisPage({ params }: { params: Promise<{ nama: 
         </header>
 
         <section>
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">
-            Artikel oleh {info.nama} ({artikelPenulis.length})
+          <h2 className="text-xl font-semibold text-gray-900 mb-5">
+            Panduan oleh {info.nama} ({totalArtikel})
           </h2>
 
-          {artikelPenulis.length === 0 ? (
-            <p className="text-gray-400">Belum ada artikel yang tayang.</p>
+          {artikelTampil.length === 0 ? (
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-6 text-sm text-gray-600">
+              <p className="mb-3">
+                Artikel terbaru APLESI kini ditulis dan ditinjau langsung oleh editor teknis kami secara individual untuk menjaga transparansi E-E-A-T:
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {editorLain.map((e) => (
+                  <Link
+                    key={e.slug}
+                    href={`/penulis/${e.slug}`}
+                    className="inline-flex items-center rounded-lg bg-white border border-gray-200 px-3 py-1.5 font-semibold text-green-700 hover:border-green-400"
+                  >
+                    {e.nama} — {e.spesialisasi}
+                  </Link>
+                ))}
+              </div>
+            </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {artikelPenulis.map((artikel) => (
-                <Link key={artikel.slug} href={`/artikel/${artikel.slug}`} className="card group">
-                  <div className="relative h-40 bg-gray-100">
-                    {artikel.gambar && (
-                      <Image src={artikel.gambar} alt={artikel.judul} fill
-                        className="object-cover group-hover:scale-105 transition-transform duration-300" />
-                    )}
-                  </div>
-                  <div className="p-4">
-                    <h3 className="font-semibold text-gray-900 mb-2 line-clamp-2 group-hover:text-green-600 transition-colors">
-                      {artikel.judul}
-                    </h3>
-                    <div className="flex items-center justify-between text-xs text-gray-400">
-                      <span>{formatTanggal(artikel.tanggal)}</span>
-                      <span>{artikel.waktuBaca && artikel.waktuBaca > 0 ? artikel.waktuBaca : 5} mnt baca</span>
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {artikelTampil.map((artikel) => (
+                  <Link key={artikel.slug} href={`/artikel/${artikel.slug}`} className="card group overflow-hidden">
+                    <div className="relative h-44 bg-gray-100">
+                      {artikel.gambar && (
+                        <Image
+                          src={artikel.gambar}
+                          alt={artikel.judul}
+                          fill
+                          className="object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      )}
                     </div>
+                    <div className="p-4">
+                      <span className="inline-block text-[11px] font-semibold uppercase tracking-wider text-green-700 mb-1">
+                        {artikel.kategori}
+                      </span>
+                      <h3 className="font-semibold text-gray-900 mb-2 line-clamp-2 group-hover:text-green-600 transition-colors">
+                        {artikel.judul}
+                      </h3>
+                      <div className="flex items-center justify-between text-xs text-gray-400">
+                        <span>{formatTanggal(artikel.tanggal)}</span>
+                        <span>{artikel.waktuBaca && artikel.waktuBaca > 0 ? artikel.waktuBaca : 5} mnt baca</span>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+
+              {totalHalaman > 1 && (
+                <div className="mt-8 flex items-center justify-center gap-2">
+                  {halaman > 1 && (
+                    <Link
+                      href={`/penulis/${info.slug}${halaman - 1 > 1 ? `?halaman=${halaman - 1}` : ''}`}
+                      className="rounded-lg border border-gray-200 px-3.5 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                    >
+                      ← Sebelumnya
+                    </Link>
+                  )}
+                  <span className="text-xs text-gray-500 px-2">
+                    Halaman {halaman} dari {totalHalaman}
+                  </span>
+                  {halaman < totalHalaman && (
+                    <Link
+                      href={`/penulis/${info.slug}?halaman=${halaman + 1}`}
+                      className="rounded-lg border border-gray-200 px-3.5 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                    >
+                      Berikutnya →
+                    </Link>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </section>
+
+        {editorLain.length > 0 && (
+          <section className="mt-12 pt-8 border-t border-gray-200">
+            <h2 className="text-base font-bold text-gray-900 mb-4">Tim Editor Teknis APLESI Lainnya</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {editorLain.map((e) => (
+                <Link
+                  key={e.slug}
+                  href={`/penulis/${e.slug}`}
+                  className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 hover:border-green-400 transition-colors"
+                >
+                  <div className="w-10 h-10 shrink-0 rounded-full bg-green-100 text-green-800 font-bold flex items-center justify-center">
+                    {e.nama.charAt(0)}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm text-gray-900">{e.nama}</div>
+                    <div className="text-xs text-gray-500 truncate">{e.spesialisasi}</div>
                   </div>
                 </Link>
               ))}
             </div>
-          )}
-        </section>
+          </section>
+        )}
       </div>
     </>
   )

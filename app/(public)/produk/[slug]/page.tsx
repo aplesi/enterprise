@@ -1,8 +1,10 @@
-import { getProdukBySlug, getAllProduk } from '@/lib/db/produk'
+import { getProdukBySlug } from '@/lib/db/produk'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { ShoppingBag, Star, ArrowLeft, ExternalLink } from 'lucide-react'
 import type { Metadata } from 'next'
+
+export const dynamic = 'force-dynamic'
 
 
 interface Props {

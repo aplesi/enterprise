@@ -1,16 +1,17 @@
 // app/news-sitemap.xml/route.ts
 // Dedicated Google News XML Sitemap — Standar Resmi Google Search Central
-// xmlns:news="http://www.google.com/schemas/sitemap-news/0.9"
+// Ketat hanya menyertakan artikel terbit dalam 48 jam terakhir (syarat resmi Google News Sitemap).
+// Jika tidak ada artikel dalam 48 jam terakhir, mengembalikan <urlset> kosong yang valid.
 
 import { NextResponse } from 'next/server'
-import { getLatestBeritaForNewsSitemap } from '@/lib/db/berita'
 import { query } from '@/lib/db/d1'
 
 export const revalidate = 1800 // Revalidate setiap 30 menit
 
 const SITE_URL = 'https://aplesi.my.id'
-const PUBLICATION_NAME = 'APLESI Enterprise'
+const PUBLICATION_NAME = 'APLESI'
 const LANGUAGE = 'id'
+const MAX_AGE_MS = 48 * 60 * 60 * 1000 // 48 jam
 
 function escapeXml(unsafe: string): string {
   if (!unsafe) return ''
@@ -22,45 +23,43 @@ function escapeXml(unsafe: string): string {
     .replace(/'/g, '&apos;')
 }
 
-function formatIsoDate(dateStr?: string): string {
-  if (!dateStr) return new Date().toISOString()
+function parseValidDate(dateStr?: string): Date | null {
+  if (!dateStr) return null
   const d = new Date(dateStr)
-  return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString()
+  return isNaN(d.getTime()) ? null : d
 }
 
 export async function GET() {
   try {
-    // 1. Ambil 100 berita industri terkini dari D1
-    const beritaItems = await getLatestBeritaForNewsSitemap(100).catch((err) => {
-      console.warn('[NewsSitemap] Gagal mengambil berita dari D1:', err)
-      return []
-    })
-
-    // 2. Ambil artikel edukasi terkini yang baru dipublikasikan
-    const { results: recentArtikel } = await query<{ slug: string; judul: string; tanggal: string }>(
+    const { results: recentArtikel } = await query<{
+      slug: string
+      judul: string
+      tanggal: string
+    }>(
       `SELECT slug, judul, tanggal FROM artikel WHERE status = 'published' ORDER BY tanggal DESC LIMIT 25`
-    ).catch((err) => {
+    ).catch((err: unknown) => {
       console.warn('[NewsSitemap] Gagal mengambil artikel dari D1:', err)
       return { results: [] }
     })
 
-    // Selama masa peninjauan AdSense, halaman /news berstatus noindex sehingga dikecualikan dari sitemap.
-    // Sitemap berita difokuskan secara eksklusif pada artikel edukasi orisinal terkini.
-    type NewsEntry = { loc: string; title: string; date: string }
-    const entries: NewsEntry[] = [
-      ...recentArtikel.map((a) => ({
-        loc: `${SITE_URL}/artikel/${a.slug}`,
-        title: a.judul,
-        date: formatIsoDate(a.tanggal),
-      })),
-    ]
+    const now = Date.now()
+    const entries = recentArtikel
+      .map((a) => {
+        const pubDate = parseValidDate(a.tanggal)
+        if (!pubDate) return null
+        const ageMs = now - pubDate.getTime()
+        if (ageMs < 0 || ageMs > MAX_AGE_MS) return null
+        return {
+          loc: `${SITE_URL}/artikel/${a.slug}`,
+          title: a.judul,
+          date: pubDate.toISOString(),
+        }
+      })
+      .filter((item): item is { loc: string; title: string; date: string } => item !== null)
 
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
-${entries
-  .map(
-    (item) => `  <url>
+    const body = entries
+      .map(
+        (item) => `  <url>
     <loc>${item.loc}</loc>
     <news:news>
       <news:publication>
@@ -71,9 +70,12 @@ ${entries
       <news:title>${escapeXml(item.title)}</news:title>
     </news:news>
   </url>`
-  )
-  .join('\n')}
-</urlset>`
+      )
+      .join('\n')
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">${body ? `\n${body}\n` : ''}</urlset>`
 
     return new Response(xml, {
       status: 200,
@@ -84,6 +86,6 @@ ${entries
     })
   } catch (err: unknown) {
     console.error('[NewsSitemap] Error generating XML:', err)
-    return new NextResponse('Error generating news sitemap', { status: 500 })
+    return new NextResponse('Gagal membuat news sitemap', { status: 500 })
   }
 }

@@ -60,18 +60,6 @@ export const KATEGORI_LIST: KategoriInfo[] = [
     icon: '💡',
     deskripsi: 'Tips dan trik praktis dari para peternak ikan berpengalaman.',
   },
-  {
-    nama: 'Teknologi',
-    slug: 'teknologi',
-    icon: '🔬',
-    deskripsi: 'Inovasi dan teknologi terbaru dalam budidaya ikan modern.',
-  },
-  {
-    nama: 'Berita Terkini',
-    slug: 'berita-terkini',
-    icon: '📰',
-    deskripsi: 'Rangkuman & analisis berita perikanan terkini, dikaitkan dengan konteks pembudidaya Indonesia.',
-  },
 ]
 
 export function cariKategoriBySlug(slug: string): KategoriInfo | undefined {

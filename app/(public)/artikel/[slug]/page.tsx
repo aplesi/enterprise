@@ -1,4 +1,4 @@
-// app/(blog)/artikel/[slug]/page.tsx
+// app/(public)/artikel/[slug]/page.tsx
 
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
@@ -9,9 +9,9 @@ import { formatTanggal } from '@/lib/utils'
 import { BreadcrumbJsonLd, FaqJsonLd, HowToJsonLd } from '@/components/seo/JsonLd'
 import { extractFaq } from '@/lib/seo/faq'
 import { extractHowToSteps } from '@/lib/seo/howto'
-import { AdsenseDisplay } from '@/components/ads/AdsenseDisplay'
 import { ArticleImageWithFallback } from '@/components/blog/ArticleImageWithFallback'
 import { cariKategoriByNama } from '@/config/kategori'
+import { getPenulisProfileByNama } from '@/config/penulis'
 
 export const revalidate = 300 // cache 5 menit
 export const dynamicParams = true // Mengizinkan artikel D1 baru langsung dirender tanpa menunggu rebuild statis
@@ -46,8 +46,15 @@ export default async function ArtikelDetailPage({
   // Ambil artikel terkait (kategori sama, bukan artikel ini)
   const artikelTerkait = await getArtikelTerkait(artikel.kategori, artikel.slug, 3)
 
-  // Extract FAQ dari konten artikel (heading yang berbentuk pertanyaan)
+  // Extract FAQ dari konten artikel (untuk JSON-LD FAQPage schema)
   const faqItems = extractFaq(artikel.konten)
+
+  // Deteksi apakah konten HTML sudah memuat section FAQ agar tidak terduplikasi dua kali
+  const renderedHtml = artikel.kontenHtml || artikel.konten
+  const htmlSudahMemuatFaq =
+    /(<section[^>]+id="[^"]*(faq|pertanyaan)[^"]*"|<h[23][^>]*>[^<]*(pertanyaan yang sering diajukan|pertanyaan kunci|\bfaq\b)[^<]*<\/h[23]>)/i.test(
+      renderedHtml
+    )
 
   // Extract langkah-langkah HowTo dari konten artikel (heading bernomor)
   const howToSteps = extractHowToSteps(artikel.konten)
@@ -55,6 +62,8 @@ export default async function ArtikelDetailPage({
   const kategoriInfo = cariKategoriByNama(artikel.kategori)
   const kategoriHref = kategoriInfo ? `/kategori/${kategoriInfo.slug}` : '/artikel'
   const kategoriUrl = kategoriInfo ? `https://aplesi.my.id/kategori/${kategoriInfo.slug}` : 'https://aplesi.my.id/artikel'
+
+  const penulisProfile = getPenulisProfileByNama(artikel.penulis)
 
   const breadcrumbs = [
     { name: 'Beranda', url: 'https://aplesi.my.id' },
@@ -122,14 +131,19 @@ export default async function ArtikelDetailPage({
                 {artikel.ringkasan}
               </p>
 
-              {/* Meta Info */}
-              <div className="flex items-center gap-4 text-sm text-gray-500 pb-5 border-b border-gray-200">
-                <div className="flex items-center gap-2">
+              {/* Meta Info & Tautan Penulis */}
+              <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500 pb-5 border-b border-gray-200">
+                <Link
+                  href={`/penulis/${penulisProfile.slug}`}
+                  className="flex items-center gap-2 group"
+                >
                   <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center text-green-700 font-bold text-sm">
-                    {artikel.penulis.charAt(0)}
+                    {penulisProfile.nama.charAt(0)}
                   </div>
-                  <span>{artikel.penulis}</span>
-                </div>
+                  <span className="font-medium text-gray-800 group-hover:text-green-700 group-hover:underline">
+                    {penulisProfile.nama}
+                  </span>
+                </Link>
                 <span>·</span>
                 <time dateTime={artikel.tanggal}>
                   {formatTanggal(artikel.tanggal)}
@@ -147,56 +161,34 @@ export default async function ArtikelDetailPage({
               priority
             />
 
-            {/* Konten Artikel -- pre-rendered HTML dari D1 database.
-                Markdown→HTML dikonversi sekali saat insert/update via marked(),
-                menghilangkan 100% CPU overhead react-markdown di render-time.
-                (Sebelumnya react-markdown + remark-gfm memicu Error 1102 karena
-                melebihi batas CPU 50ms Cloudflare Worker pada artikel panjang) */}
+            {/* Konten Artikel -- pre-rendered HTML dari D1 database */}
             <article
               className="prose max-w-none"
-              dangerouslySetInnerHTML={{ __html: artikel.kontenHtml || artikel.konten }}
+              dangerouslySetInnerHTML={{ __html: renderedHtml }}
             />
 
-            {/* Box Atribusi — hanya untuk artikel recap kategori "Berita Terkini",
-                ditempatkan di akhir konten agar tidak mengganggu pengalaman baca */}
-            {artikel.sumberBerita && (
-              <div className="mt-8 px-5 py-4 bg-blue-50 border border-blue-100 rounded-xl text-sm text-gray-700">
-                📰 Artikel ini merupakan rangkuman &amp; analisis berdasarkan laporan dari{' '}
-                <a
-                  href={artikel.sumberBerita.url}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="font-semibold text-blue-700 hover:underline"
-                >
-                  {artikel.sumberBerita.nama}
-                </a>
-                {artikel.tanggalBerita && `, ${formatTanggal(artikel.tanggalBerita)}`}.
-              </div>
-            )}
-
-            {/* Tags */}
+            {/* Tags — badge non-link agar tidak menghasilkan broken link /tag/* 404 */}
             {artikel.tags.length > 0 && (
               <div className="mt-8 pt-6 border-t border-gray-200">
-                <span className="text-sm font-medium text-gray-600 mr-3">Tag:</span>
+                <span className="text-sm font-medium text-gray-600 mr-3">Topik Terkait:</span>
                 <div className="inline-flex flex-wrap gap-2">
                   {artikel.tags.map((tag) => (
-                    <Link
+                    <span
                       key={tag}
-                      href={`/tag/${tag.toLowerCase().replace(/\s+/g, '-')}`}
-                      className="text-sm bg-gray-100 hover:bg-green-100 hover:text-green-700 text-gray-600 px-3 py-1 rounded-full transition-colors"
+                      className="text-sm bg-gray-100 text-gray-700 px-3 py-1 rounded-full"
                     >
                       #{tag}
-                    </Link>
+                    </span>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* FAQ Section — penting untuk AI & Google SGE */}
-            {faqItems.length > 0 && (
+            {/* FAQ Section — hanya dirender bila konten HTML belum memuat bagian FAQ (anti duplikasi) */}
+            {faqItems.length > 0 && !htmlSudahMemuatFaq && (
               <section className="mt-10" aria-label="Pertanyaan yang Sering Diajukan">
                 <h2 className="text-xl font-bold text-gray-900 mb-5">
-                  ❓ Pertanyaan yang Sering Diajukan
+                  Pertanyaan yang Sering Diajukan
                 </h2>
                 <div className="space-y-4">
                   {faqItems.map((faq, i) => (
@@ -214,10 +206,48 @@ export default async function ArtikelDetailPage({
               </section>
             )}
 
+            {/* Profil Penulis & Peninjau Teknis (E-E-A-T) */}
+            <section
+              aria-label="Profil Penulis dan Peninjau Teknis"
+              className="mt-10 rounded-xl border border-gray-200 bg-gray-50 p-6"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-start gap-4">
+                <div className="w-12 h-12 shrink-0 rounded-full bg-green-100 text-green-800 font-black text-lg flex items-center justify-center">
+                  {penulisProfile.nama.charAt(0)}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-green-700 mb-0.5">
+                    Profil Penulis &amp; Peninjau Teknis
+                  </div>
+                  <h2 className="text-base font-bold text-gray-900">
+                    <Link href={`/penulis/${penulisProfile.slug}`} className="hover:text-green-700 hover:underline">
+                      {penulisProfile.nama}
+                    </Link>
+                  </h2>
+                  <p className="text-xs text-gray-500 mb-2">{penulisProfile.peran}</p>
+                  <p className="text-sm text-gray-600 leading-relaxed">{penulisProfile.bio}</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-4 text-xs">
+                    <Link
+                      href={`/penulis/${penulisProfile.slug}`}
+                      className="font-semibold text-green-700 hover:underline"
+                    >
+                      Lihat semua panduan {penulisProfile.nama} →
+                    </Link>
+                    <Link
+                      href="/tentang-kami"
+                      className="text-gray-500 hover:text-gray-700 hover:underline"
+                    >
+                      Pedoman Editorial APLESI
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </section>
+
             {/* Share */}
             <div className="mt-8 p-5 bg-green-50 rounded-xl border border-green-100">
               <p className="text-sm font-medium text-gray-700 mb-3">
-                📢 Bagikan artikel ini:
+                Bagikan panduan ini:
               </p>
               <div className="flex gap-2 flex-wrap">
                 {[
@@ -236,12 +266,12 @@ export default async function ArtikelDetailPage({
 
           {/* === SIDEBAR === */}
           <aside className="hidden lg:block w-72 flex-shrink-0">
-            <div className="sticky top-6 space-y-6">
+            <div className="sticky top-24 space-y-6">
 
               {/* Artikel Terkait */}
               {artikelTerkait.length > 0 && (
                 <div className="bg-white border border-gray-200 rounded-xl p-5">
-                  <h3 className="font-bold text-gray-900 mb-4 text-sm uppercase tracking-wider">🔥 Artikel Terkait</h3>
+                  <h3 className="font-bold text-gray-900 mb-4 text-sm uppercase tracking-wider">Artikel Terkait</h3>
                   <div className="space-y-4">
                     {artikelTerkait.map((a) => (
                       <Link key={a.slug} href={`/artikel/${a.slug}`}
@@ -264,9 +294,15 @@ export default async function ArtikelDetailPage({
                 </div>
               )}
 
-              {/* AdSense Vertical Banner */}
-              <div className="w-full min-h-[600px] bg-gray-50 rounded-xl overflow-hidden">
-                <AdsenseDisplay client="ca-pub-6392184859535334" slot="4847648907" />
+              {/* Ringkasan Redaksi */}
+              <div className="bg-white border border-gray-200 rounded-xl p-5 text-xs text-gray-600 space-y-2">
+                <h3 className="font-bold text-gray-900 text-xs uppercase tracking-wider">Standar Editorial</h3>
+                <p className="leading-relaxed">
+                  Disusun dan ditinjau oleh tim editor <strong>Asosiasi Pembudidaya Ikan Seluruh Indonesia (APLESI)</strong> mengacu pada prinsip CBIB.
+                </p>
+                <Link href="/kontak" className="inline-block font-semibold text-green-700 hover:underline">
+                  Ajukan koreksi teknis →
+                </Link>
               </div>
             </div>
           </aside>
@@ -300,4 +336,3 @@ export default async function ArtikelDetailPage({
     </>
   )
 }
-

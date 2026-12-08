@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { Home, Calendar, ChevronLeft, ChevronRight, Clock, BookOpen, Newspaper, Sparkles } from 'lucide-react'
+import { Home, Calendar, ChevronLeft, ChevronRight, Clock, BookOpen, Sparkles } from 'lucide-react'
 import { getArtikelListing, countArtikelFiltered } from '@/lib/db/artikel'
 import { formatTanggal } from '@/lib/utils'
 import { ArticleImageWithFallback } from '@/components/blog/ArticleImageWithFallback'
@@ -11,7 +11,7 @@ import { KATEGORI_LIST as KATEGORI_TAKSONOMI } from '@/config/kategori'
 
 export const metadata: Metadata = {
   title: 'Artikel & Panduan Budidaya Ikan — APLESI',
-  description: 'Kumpulan panduan teknis mendalam dan analisis berita perikanan terpercaya dari para ahli APLESI untuk pembudidaya Indonesia.',
+  description: 'Kumpulan panduan teknis mendalam budidaya ikan air tawar terpercaya dari Asosiasi Pembudidaya Ikan Seluruh Indonesia (APLESI).',
   alternates: { canonical: 'https://aplesi.my.id/artikel' },
 }
 
@@ -37,35 +37,32 @@ function Breadcrumb() {
 
 export default async function ArtikelPage(
   props: {
-    searchParams: Promise<{ kategori?: string; halaman?: string; tipe?: 'semua' | 'panduan' | 'berita' }>
+    searchParams: Promise<{ kategori?: string; halaman?: string }>
   }
 ) {
   const searchParams = await props.searchParams;
   const kategoriAktif = searchParams.kategori || ''
-  const tipeAktif = searchParams.tipe || 'semua'
   const halaman = Math.max(1, parseInt(searchParams.halaman || '1'))
 
-  // Query ringan: tanpa konten, filter kategori + tipe konten + pagination di SQL
+  // Query ringan: tanpa konten, filter kategori + pagination di SQL
   const [artikelHalaman, total] = await Promise.all([
     getArtikelListing({
       kategori: kategoriAktif || undefined,
-      tipe: tipeAktif,
+      tipe: 'panduan',
       limit: PER_HALAMAN,
       offset: (halaman - 1) * PER_HALAMAN,
     }),
-    countArtikelFiltered(kategoriAktif || undefined, tipeAktif),
+    countArtikelFiltered(kategoriAktif || undefined, 'panduan'),
   ])
 
   const totalHalaman = Math.max(1, Math.ceil(total / PER_HALAMAN))
 
-  function buildUrl(params: { kategori?: string; halaman?: number; tipe?: 'semua' | 'panduan' | 'berita' }) {
+  function buildUrl(params: { kategori?: string; halaman?: number }) {
     const p = new URLSearchParams()
     const kat = params.kategori !== undefined ? params.kategori : kategoriAktif
     const hal = params.halaman !== undefined ? params.halaman : halaman
-    const tip = params.tipe !== undefined ? params.tipe : tipeAktif
 
     if (kat) p.set('kategori', kat)
-    if (tip && tip !== 'semua') p.set('tipe', tip)
     if (hal > 1) p.set('halaman', String(hal))
     const s = p.toString()
     return `/artikel${s ? `?${s}` : ''}`
@@ -83,50 +80,19 @@ export default async function ArtikelPage(
             <div className="max-w-3xl">
               <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-aqua-glow flex items-center gap-2">
                 <Sparkles className="h-3.5 w-3.5" />
-                Knowledge Base &amp; Intelligence APLESI
+                Pusat Panduan Budidaya APLESI
               </div>
               <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl lg:text-5xl">
-                Kabar &amp; Panduan Budidaya
+                Panduan Teknis Budidaya Ikan
               </h1>
               <p className="mt-3 text-white/70 max-w-2xl text-sm md:text-base">
-                Temukan panduan teknis mendalam budidaya lele dan analisis berita industri perikanan Indonesia terkini.
+                Kumpulan panduan teknis budidaya lele, nila, patin, gurame, udang, dan lobster air tawar dari Asosiasi Pembudidaya Ikan Seluruh Indonesia (APLESI).
               </p>
 
-              {/* TABS FILTER: Pillar 1 (Evergreen) vs News Recap */}
-              <div className="mt-8 flex flex-wrap gap-2.5">
-                <Link
-                  href={buildUrl({ tipe: 'semua', halaman: 1 })}
-                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all shadow-sm ${
-                    tipeAktif === 'semua'
-                      ? 'bg-white text-midnight shadow-lg'
-                      : 'bg-white/10 text-white/80 hover:bg-white/20'
-                  }`}
-                >
-                  <Sparkles className="h-4 w-4" />
-                  Semua ({total})
-                </Link>
-                <Link
-                  href={buildUrl({ tipe: 'panduan', halaman: 1 })}
-                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all shadow-sm ${
-                    tipeAktif === 'panduan'
-                      ? 'bg-aqua text-white shadow-lg'
-                      : 'bg-white/10 text-white/80 hover:bg-white/20'
-                  }`}
-                >
-                  <BookOpen className="h-4 w-4" />
-                  📚 Panduan Budidaya
-                </Link>
-                <Link
-                  href={buildUrl({ tipe: 'berita', halaman: 1 })}
-                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all shadow-sm ${
-                    tipeAktif === 'berita'
-                      ? 'bg-blue-600 text-white shadow-lg'
-                      : 'bg-white/10 text-white/80 hover:bg-white/20'
-                  }`}
-                >
-                  <Newspaper className="h-4 w-4" />
-                  📰 Berita &amp; Analisis
-                </Link>
+              {/* Ringkasan Koleksi */}
+              <div className="mt-6 inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm font-semibold text-white">
+                <BookOpen className="h-4 w-4 text-aqua-glow" />
+                <span>{total} Panduan Teknis Terkurasi</span>
               </div>
             </div>
           </div>
