@@ -248,6 +248,7 @@ export interface AgentDraftInput {
   seoTitle?: string
   seoDesc?: string
   slug?: string
+  publish?: boolean
 }
 
 export interface AgentDraftResult {
@@ -256,7 +257,9 @@ export interface AgentDraftResult {
   judul: string
   kategori: string
   penulis: string
-  status: 'draft'
+  status: 'draft' | 'published'
+  autoPublishAllowed?: boolean
+  publicUrl?: string
   waktuBaca: number
   wordCount: number
   qualityScore: number

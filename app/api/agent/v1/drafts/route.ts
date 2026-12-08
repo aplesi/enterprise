@@ -60,7 +60,9 @@ export async function POST(req: NextRequest) {
         success: true,
         data: draft,
         message:
-          'Draft artikel berhasil disimpan di Cloudflare D1 dan siap ditinjau editor di /admin/artikel.',
+          draft.status === 'published'
+            ? 'Artikel berhasil disimpan dan langsung ditayangkan karena AGENT_ALLOW_AUTO_PUBLISH aktif.'
+            : 'Draft artikel berhasil disimpan di Cloudflare D1 dan siap ditinjau editor di /admin/artikel.',
       },
       { status: 201, headers }
     )

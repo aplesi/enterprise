@@ -35,6 +35,7 @@ export interface AgentConfig {
   apiKeySource: 'kv' | 'env' | 'none'
   webhookSecret: string
   dailyDraftLimit: number
+  allowAutoPublish: boolean
   allowedScopes: AgentScope[]
 }
 
@@ -105,11 +106,12 @@ function parseDailyDraftLimit(raw: string | null | undefined): number {
  * dengan fallback ke environment variables (`process.env`).
  */
 export async function getAgentConfig(): Promise<AgentConfig> {
-  const [kvApiKey, kvWebhookSecret, kvDraftLimit, kvScopes] = await Promise.all([
+  const [kvApiKey, kvWebhookSecret, kvDraftLimit, kvScopes, kvAutoPublish] = await Promise.all([
     kvGet('settings:MUSE_AGENT_API_KEY'),
     kvGet('settings:MUSE_WEBHOOK_SECRET'),
     kvGet('settings:AGENT_DAILY_DRAFT_LIMIT'),
     kvGet('settings:MUSE_AGENT_SCOPES'),
+    kvGet('settings:AGENT_ALLOW_AUTO_PUBLISH'),
   ])
 
   const trimmedKvKey = (kvApiKey || '').trim()
@@ -129,6 +131,12 @@ export async function getAgentConfig(): Promise<AgentConfig> {
     kvDraftLimit || process.env.AGENT_DAILY_DRAFT_LIMIT
   )
 
+  const rawAutoPublish =
+    kvAutoPublish !== null && kvAutoPublish.trim() !== ''
+      ? kvAutoPublish.trim()
+      : (process.env.AGENT_ALLOW_AUTO_PUBLISH || '').trim()
+  const allowAutoPublish = rawAutoPublish === 'true'
+
   const allowedScopes = parseAllowedScopes(kvScopes || process.env.MUSE_AGENT_SCOPES)
 
   return {
@@ -136,6 +144,7 @@ export async function getAgentConfig(): Promise<AgentConfig> {
     apiKeySource,
     webhookSecret,
     dailyDraftLimit,
+    allowAutoPublish,
     allowedScopes,
   }
 }

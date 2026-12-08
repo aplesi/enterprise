@@ -65,7 +65,10 @@ export async function PATCH(
       {
         success: true,
         data: result,
-        message: 'Draft artikel berhasil diperbarui (status tetap terkunci sebagai draft).',
+        message:
+          result.status === 'published'
+            ? 'Draft artikel berhasil diperbarui dan ditayangkan karena AGENT_ALLOW_AUTO_PUBLISH aktif.'
+            : 'Draft artikel berhasil diperbarui (status tetap terkunci sebagai draft).',
       },
       { status: 200, headers }
     )

@@ -28,6 +28,7 @@ import * as kvModule from '@/lib/cloudflare/kv'
 import * as artikelDb from '@/lib/db/artikel'
 import * as d1Module from '@/lib/db/d1'
 import * as qualityCore from '@/lib/quality/engine/core'
+import * as indexerModule from '@/lib/seo/indexer'
 import * as cloudinaryModule from '@/lib/storage/cloudinary'
 import { middleware } from '@/middleware'
 import type { AgentScope, Artikel } from '@/types'
@@ -117,10 +118,12 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
     kvStore.set('settings:MUSE_AGENT_API_KEY', TEST_API_KEY)
     kvStore.set('settings:MUSE_WEBHOOK_SECRET', TEST_WEBHOOK_SECRET)
     kvStore.set('settings:AGENT_DAILY_DRAFT_LIMIT', '3')
+    kvStore.set('settings:AGENT_ALLOW_AUTO_PUBLISH', 'false')
 
     process.env.MUSE_AGENT_API_KEY = TEST_API_KEY
     process.env.MUSE_WEBHOOK_SECRET = TEST_WEBHOOK_SECRET
     process.env.AGENT_DAILY_DRAFT_LIMIT = '3'
+    process.env.AGENT_ALLOW_AUTO_PUBLISH = 'false'
     delete process.env.MUSE_AGENT_SCOPES
 
     vi.spyOn(kvModule, 'kvGet').mockImplementation(async (key: string) => kvStore.get(key) ?? null)
@@ -1234,6 +1237,158 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
       expect(updateJson.result.isError).toBe(false)
       expect(updateJson.result.structuredContent.status).toBe('draft')
       expect(updateJson.result.structuredContent.slug).toBe('tutorial-bioflok-multi-gambar')
+    })
+  })
+
+  describe('8. Saklar AGENT_ALLOW_AUTO_PUBLISH (Default OFF)', () => {
+    it('AGENT_ALLOW_AUTO_PUBLISH=false + publish:true tetap menyimpan status="draft" dan tidak memanggil notifySearchEngines', async () => {
+      kvStore.set('settings:AGENT_ALLOW_AUTO_PUBLISH', 'false')
+      vi.spyOn(d1Module, 'queryFirst').mockResolvedValue({ total: 0 })
+      vi.spyOn(artikelDb, 'getAllExistingSlugsAndTitles').mockResolvedValue({
+        slugs: [],
+        titles: [],
+      })
+      vi.spyOn(artikelDb, 'generateUniqueSlug').mockResolvedValue('panduan-auto-publish-off')
+      const insertSpy = vi.spyOn(artikelDb, 'insertArtikel').mockResolvedValue(101)
+      const pingSpy = vi.spyOn(indexerModule, 'notifySearchEngines').mockResolvedValue(undefined)
+
+      const req = new NextRequest('https://aplesi.my.id/api/agent/v1/drafts', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${TEST_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          judul: 'Panduan Lengkap Bioflok Lele Saat Auto Publish Mati',
+          kategori: 'Manajemen Kolam',
+          publish: true,
+          konten: buildHighQualityAquacultureMarkdown(),
+        }),
+      })
+
+      const res = await draftsPost(req)
+      const json = (await res.json()) as {
+        success: boolean
+        data?: { status: string; autoPublishAllowed: boolean; publicUrl?: string }
+      }
+
+      expect(res.status).toBe(201)
+      expect(json.success).toBe(true)
+      expect(json.data?.status).toBe('draft')
+      expect(json.data?.autoPublishAllowed).toBe(false)
+      expect(json.data?.publicUrl).toBeUndefined()
+      expect(insertSpy).toHaveBeenCalledWith(expect.objectContaining({ status: 'draft' }))
+      expect(pingSpy).not.toHaveBeenCalled()
+    })
+
+    it('AGENT_ALLOW_AUTO_PUBLISH=true + publish:true (lolos quality gate) menayangkan status="published" pada create & update', async () => {
+      kvStore.set('settings:AGENT_ALLOW_AUTO_PUBLISH', 'true')
+      vi.spyOn(d1Module, 'queryFirst').mockResolvedValue({ total: 0 })
+      vi.spyOn(artikelDb, 'getAllExistingSlugsAndTitles').mockResolvedValue({
+        slugs: [],
+        titles: [],
+      })
+      vi.spyOn(artikelDb, 'generateUniqueSlug').mockResolvedValue('panduan-auto-publish-on')
+      const insertSpy = vi.spyOn(artikelDb, 'insertArtikel').mockResolvedValue(102)
+      const pingSpy = vi.spyOn(indexerModule, 'notifySearchEngines').mockResolvedValue(undefined)
+
+      // 1. Direct publish lewat POST /api/agent/v1/drafts
+      const createReq = new NextRequest('https://aplesi.my.id/api/agent/v1/drafts', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${TEST_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          judul: 'Panduan Lengkap Bioflok Lele Saat Auto Publish Aktif',
+          kategori: 'Manajemen Kolam',
+          publish: true,
+          konten: buildHighQualityAquacultureMarkdown(),
+        }),
+      })
+
+      const createRes = await draftsPost(createReq)
+      const createJson = (await createRes.json()) as {
+        success: boolean
+        data?: { status: string; autoPublishAllowed: boolean; publicUrl?: string }
+      }
+
+      expect(createRes.status).toBe(201)
+      expect(createJson.success).toBe(true)
+      expect(createJson.data?.status).toBe('published')
+      expect(createJson.data?.autoPublishAllowed).toBe(true)
+      expect(createJson.data?.publicUrl).toBe('https://aplesi.my.id/artikel/panduan-auto-publish-on')
+      expect(insertSpy).toHaveBeenCalledWith(expect.objectContaining({ status: 'published' }))
+      expect(pingSpy).toHaveBeenCalledWith('https://aplesi.my.id/artikel/panduan-auto-publish-on')
+
+      // 2. Publish setelah upload cover lewat PATCH /api/agent/v1/drafts/[slug]
+      pingSpy.mockClear()
+      vi.spyOn(artikelDb, 'getArtikelBySlug').mockResolvedValueOnce({
+        slug: 'draft-siap-tayang',
+        judul: 'Draft Siap Tayang Dengan Cover Cloudinary',
+        ringkasan: 'Ringkasan',
+        konten: buildHighQualityAquacultureMarkdown(),
+        gambar: 'https://res.cloudinary.com/aplesi/image/upload/cover.webp',
+        kategori: 'Manajemen Kolam',
+        tags: ['bioflok'],
+        penulis: 'Bujang',
+        tanggal: '2026-12-09',
+        status: 'draft',
+      })
+      const updateSpy = vi.spyOn(artikelDb, 'updateArtikel').mockResolvedValueOnce(true)
+
+      const patchReq = new NextRequest('https://aplesi.my.id/api/agent/v1/drafts/draft-siap-tayang', {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${TEST_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ publish: true }),
+      })
+      const patchRes = await draftPatch(patchReq, {
+        params: Promise.resolve({ slug: 'draft-siap-tayang' }),
+      })
+      const patchJson = (await patchRes.json()) as {
+        success: boolean
+        data?: { status: string; publicUrl?: string }
+      }
+
+      expect(patchRes.status).toBe(200)
+      expect(patchJson.data?.status).toBe('published')
+      expect(patchJson.data?.publicUrl).toBe('https://aplesi.my.id/artikel/draft-siap-tayang')
+      expect(updateSpy).toHaveBeenCalledWith(
+        'draft-siap-tayang',
+        expect.objectContaining({ status: 'published' })
+      )
+      expect(pingSpy).toHaveBeenCalledWith('https://aplesi.my.id/artikel/draft-siap-tayang')
+    })
+
+    it('AGENT_ALLOW_AUTO_PUBLISH=true + publish:true namun < 800 kata tetap ditolak 422', async () => {
+      kvStore.set('settings:AGENT_ALLOW_AUTO_PUBLISH', 'true')
+      const insertSpy = vi.spyOn(artikelDb, 'insertArtikel')
+      const pingSpy = vi.spyOn(indexerModule, 'notifySearchEngines').mockResolvedValue(undefined)
+
+      const req = new NextRequest('https://aplesi.my.id/api/agent/v1/drafts', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${TEST_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          judul: 'Artikel Pendek Mencoba Auto Publish Langsung',
+          kategori: 'Manajemen Kolam',
+          publish: true,
+          konten: 'Artikel singkat yang belum memenuhi syarat panjang minimal. '.repeat(15),
+        }),
+      })
+
+      const res = await draftsPost(req)
+      const json = (await res.json()) as { success: boolean; error: string }
+      expect(res.status).toBe(422)
+      expect(json.success).toBe(false)
+      expect(json.error).toContain('800 kata')
+      expect(insertSpy).not.toHaveBeenCalled()
+      expect(pingSpy).not.toHaveBeenCalled()
     })
   })
 })

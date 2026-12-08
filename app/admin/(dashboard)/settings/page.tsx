@@ -432,10 +432,12 @@ export default function SettingsPage() {
     try {
       const limitNum = parseInt(values['AGENT_DAILY_DRAFT_LIMIT'] || '3', 10)
       const normalizedLimit = Number.isFinite(limitNum) && limitNum > 0 ? String(limitNum) : '3'
+      const allowAutoPublish = values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? 'true' : 'false'
       const payload = {
         MUSE_AGENT_API_KEY: values['MUSE_AGENT_API_KEY'] || '',
         MUSE_WEBHOOK_SECRET: values['MUSE_WEBHOOK_SECRET'] || '',
         AGENT_DAILY_DRAFT_LIMIT: normalizedLimit,
+        AGENT_ALLOW_AUTO_PUBLISH: allowAutoPublish,
       }
       const res = await fetch('/api/settings', {
         method: 'POST',
@@ -444,12 +446,17 @@ export default function SettingsPage() {
       })
       const data = (await res.json()) as { success?: boolean; error?: string }
       if (!data.success) throw new Error(data.error || 'Gagal menyimpan pengaturan Agen Muse.ai')
-      setValues((prev) => ({ ...prev, AGENT_DAILY_DRAFT_LIMIT: normalizedLimit }))
+      setValues((prev) => ({
+        ...prev,
+        AGENT_DAILY_DRAFT_LIMIT: normalizedLimit,
+        AGENT_ALLOW_AUTO_PUBLISH: allowAutoPublish,
+      }))
       setSaved((prev) => ({
         ...prev,
         MUSE_AGENT_API_KEY: true,
         MUSE_WEBHOOK_SECRET: true,
         AGENT_DAILY_DRAFT_LIMIT: true,
+        AGENT_ALLOW_AUTO_PUBLISH: true,
       }))
       setTimeout(() => {
         setSaved((prev) => {
@@ -457,6 +464,7 @@ export default function SettingsPage() {
           delete copy.MUSE_AGENT_API_KEY
           delete copy.MUSE_WEBHOOK_SECRET
           delete copy.AGENT_DAILY_DRAFT_LIMIT
+          delete copy.AGENT_ALLOW_AUTO_PUBLISH
           return copy
         })
       }, 3000)
@@ -1266,10 +1274,17 @@ export default function SettingsPage() {
               Hubungkan agen Muse.ai secara aman ke portal APLESI melalui protokol MCP Streamable HTTP, REST API v1, dan Webhook HMAC-SHA256.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-300 self-start sm:self-auto shrink-0">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Draft-Only &amp; AdSense-Safe
-          </span>
+          {values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1 text-[11px] font-bold text-amber-300 self-start sm:self-auto shrink-0">
+              <AlertTriangle className="h-3.5 w-3.5" />
+              Auto-Publish Aktif
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-300 self-start sm:self-auto shrink-0">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Draft-Only &amp; AdSense-Safe
+            </span>
+          )}
         </div>
 
         {/* Catatan Keamanan Editorial & AdSense */}
@@ -1458,6 +1473,73 @@ export default function SettingsPage() {
             <p className="text-xs text-white/50 mt-1.5">
               Default <strong>3</strong> draft/hari demi menjaga kualitas konten &amp; keamanan Google AdSense.
             </p>
+          </div>
+
+          {/* AGENT_ALLOW_AUTO_PUBLISH Toggle Switch */}
+          <div className="rounded-xl border border-white/10 bg-black/20 p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-white/80">
+                    Izinkan Agen Auto-Publish
+                  </span>
+                  <code className="text-[10px] font-mono text-white/40">(AGENT_ALLOW_AUTO_PUBLISH)</code>
+                  {saved['AGENT_ALLOW_AUTO_PUBLISH'] && (
+                    <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
+                      <Check className="h-3.5 w-3.5" /> Tersimpan
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-white/55 mt-1">
+                  Kontrol apakah Jon (muse.ai) hanya boleh membuat Draft (default OFF) atau diizinkan langsung menerbitkan artikel yang lolos quality gate.
+                </p>
+              </div>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true'}
+                  aria-label="Toggle Izinkan Agen Auto-Publish"
+                  onClick={() => {
+                    const nextVal = values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? 'false' : 'true'
+                    setValues((prev) => ({ ...prev, AGENT_ALLOW_AUTO_PUBLISH: nextVal }))
+                  }}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
+                    values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? 'bg-amber-400' : 'bg-white/20'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-slate-900 transition-transform ${
+                      values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+                <span className="text-xs font-bold min-w-[32px]">
+                  {values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? (
+                    <span className="text-amber-300">ON</span>
+                  ) : (
+                    <span className="text-emerald-300">OFF</span>
+                  )}
+                </span>
+              </div>
+            </div>
+
+            {values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? (
+              <div className="flex items-start gap-2.5 rounded-lg border border-amber-400/35 bg-amber-500/10 p-3 text-xs text-amber-200 leading-relaxed">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300 mt-0.5" />
+                <span>
+                  <strong className="text-amber-100">Auto-Publish Aktif</strong> — Jon boleh langsung menayangkan artikel yang lolos quality gate (≥ 800 kata &amp; skor ≥ 80). Disarankan nyalakan hanya setelah Google AdSense disetujui.
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-start gap-2.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-3 text-xs text-emerald-200 leading-relaxed">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300 mt-0.5" />
+                <span>
+                  <strong className="text-emerald-100">Mode Draft-Only (Aman untuk Review AdSense)</strong> — semua artikel Jon masuk Draft di{' '}
+                  <code className="bg-white/10 px-1 rounded">/admin/artikel</code>.
+                </span>
+              </div>
+            )}
           </div>
         </div>
 

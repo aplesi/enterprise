@@ -43,6 +43,7 @@ export const env = {
   museAgentApiKey: process.env.MUSE_AGENT_API_KEY || '',
   museWebhookSecret: process.env.MUSE_WEBHOOK_SECRET || '',
   agentDailyDraftLimit: Math.max(1, Number.parseInt(process.env.AGENT_DAILY_DRAFT_LIMIT || '3', 10) || 3),
+  agentAllowAutoPublish: process.env.AGENT_ALLOW_AUTO_PUBLISH === 'true',
 
   isDev: process.env.NODE_ENV === 'development',
   isProd: process.env.NODE_ENV === 'production',

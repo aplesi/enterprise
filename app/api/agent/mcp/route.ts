@@ -136,6 +136,11 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         seoTitle: { type: 'string', description: 'Judul SEO opsional (maks 60 karakter).' },
         seoDesc: { type: 'string', description: 'Deskripsi meta SEO opsional (maks 160 karakter).' },
         slug: { type: 'string', description: 'Slug kustom opsional.' },
+        publish: {
+          type: 'boolean',
+          description:
+            'Opsional. Set true untuk langsung menayangkan artikel (hanya berlaku bila AGENT_ALLOW_AUTO_PUBLISH=true di /admin/settings; jika OFF tetap disimpan sebagai draft).',
+        },
       },
       required: ['judul', 'konten', 'kategori'],
     },
@@ -242,6 +247,11 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         },
         seoTitle: { type: 'string', description: 'Judul SEO baru opsional (maks 60 karakter).' },
         seoDesc: { type: 'string', description: 'Deskripsi meta SEO baru opsional (maks 160 karakter).' },
+        publish: {
+          type: 'boolean',
+          description:
+            'Opsional. Set true untuk menayangkan draft setelah cover & konten siap (hanya berlaku bila AGENT_ALLOW_AUTO_PUBLISH=true di /admin/settings; jika OFF status tetap draft).',
+        },
       },
       required: ['slug'],
     },

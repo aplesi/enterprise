@@ -3,6 +3,7 @@
 // Menegakkan guardrail AdSense ketat: draft-only, minimal 800 kata, quality score >= 80,
 // kategori resmi KATEGORI_LIST, deduplikasi D1, kuota harian atomik D1, dan gambar Cloudinary.
 
+import { revalidatePath } from 'next/cache'
 import slugify from 'slugify'
 import { z } from 'zod'
 import { cariKategoriByNama, cariKategoriBySlug, KATEGORI_LIST, type KategoriInfo } from '@/config/kategori'
@@ -26,6 +27,7 @@ import { renderMarkdown } from '@/lib/markdown'
 import { DEFAULT_CONFIG } from '@/lib/quality/engine/config'
 import { evaluateMarkdown } from '@/lib/quality/engine/core'
 import type { QualityReport } from '@/lib/quality/types'
+import { notifySearchEngines } from '@/lib/seo/indexer'
 import { getCloudinaryConfig, uploadImageToCloudinary } from '@/lib/storage/cloudinary'
 import type { AgentDraftInput, AgentDraftResult } from '@/types'
 
@@ -143,7 +145,9 @@ export interface AgentUpdateDraftResult {
   judul: string
   kategori: string
   penulis: string
-  status: 'draft'
+  status: 'draft' | 'published'
+  autoPublishAllowed?: boolean
+  publicUrl?: string
   waktuBaca: number
   wordCount: number
   qualityScore?: number
@@ -175,7 +179,24 @@ const agentDraftSchema = z.object({
   seoTitle: z.string().trim().max(120).optional(),
   seoDesc: z.string().trim().max(260).optional(),
   slug: z.string().trim().max(120).optional(),
+  publish: z.boolean().optional(),
 })
+
+function triggerPostPublishEffects(slug: string): void {
+  const paths = ['/', '/artikel', `/artikel/${slug}`, '/sitemap.xml', '/rss.xml']
+  for (const path of paths) {
+    try {
+      revalidatePath(path)
+    } catch {
+      // Aman di lingkungan unit test atau di luar request Next.js
+    }
+  }
+
+  const liveUrl = `${SITE_URL}/artikel/${slug}`
+  notifySearchEngines(liveUrl).catch((err) => {
+    console.warn('[AgentIndexer] Gagal memicu ping mesin pencari:', err)
+  })
+}
 
 function safeParseTags(raw: unknown): string[] {
   if (Array.isArray(raw)) {
@@ -475,15 +496,15 @@ export async function agentCreateDraft(rawInput: unknown): Promise<AgentDraftRes
     )
   }
 
-  // 4. Cek kuota harian draft secara atomik di Cloudflare D1
+  // 4. Cek kuota harian artikel secara atomik di Cloudflare D1
   const config = await getAgentConfig()
   const dailyRow = await queryFirst<{ total: number }>(
-    `SELECT COUNT(*) as total FROM artikel WHERE status = 'draft' AND date(created_at) = date('now')`
+    `SELECT COUNT(*) as total FROM artikel WHERE date(created_at) = date('now')`
   )
   const currentDailyDrafts = dailyRow?.total || 0
   if (currentDailyDrafts >= config.dailyDraftLimit) {
     throw new AgentServiceError(
-      `Kuota pembuatan draft harian (${config.dailyDraftLimit} draft/hari) telah tercapai. Tinjau atau publikasikan draft di /admin/artikel terlebih dahulu.`,
+      `Kuota pembuatan artikel harian (${config.dailyDraftLimit} artikel/hari) telah tercapai. Tinjau artikel di /admin/artikel terlebih dahulu.`,
       429,
       {
         dailyDraftCount: currentDailyDrafts,
@@ -507,7 +528,12 @@ export async function agentCreateDraft(rawInput: unknown): Promise<AgentDraftRes
 
   const finalSlug = await generateUniqueSlug(baseSlug)
 
-  // 6. Normalisasi metadata, penulis resmi, pre-render HTML, dan hard-lock status = 'draft'
+  // 6. Normalisasi metadata, penulis resmi, pre-render HTML, dan penentuan status aman
+  // Default (AGENT_ALLOW_AUTO_PUBLISH=false): selalu 'draft' meski agen mengirim publish=true.
+  // Hanya boleh 'published' bila saklar admin ON DAN agen eksplisit meminta publish=true.
+  const shouldPublish = config.allowAutoPublish && input.publish === true
+  const finalStatus: 'draft' | 'published' = shouldPublish ? 'published' : 'draft'
+
   const penulisResmi = getPenulisProfileByNama(input.penulis || 'Tim Redaksi APLESI').nama
   const cleanRingkasan = truncateAtWordBoundary(
     input.ringkasan?.trim() || extractAutoSummary(cleanKonten),
@@ -534,8 +560,12 @@ export async function agentCreateDraft(rawInput: unknown): Promise<AgentDraftRes
     waktuBaca,
     seoTitle: cleanSeoTitle,
     seoDesc: cleanSeoDesc,
-    status: 'draft',
+    status: finalStatus,
   })
+
+  if (finalStatus === 'published') {
+    triggerPostPublishEffects(finalSlug)
+  }
 
   return {
     id: insertedId,
@@ -543,7 +573,9 @@ export async function agentCreateDraft(rawInput: unknown): Promise<AgentDraftRes
     judul: input.judul,
     kategori: kategoriInfo.nama,
     penulis: penulisResmi,
-    status: 'draft',
+    status: finalStatus,
+    autoPublishAllowed: config.allowAutoPublish,
+    ...(finalStatus === 'published' ? { publicUrl: `${SITE_URL}/artikel/${finalSlug}` } : {}),
     waktuBaca,
     wordCount,
     qualityScore: qualityReport.overall,
@@ -997,6 +1029,7 @@ const agentUpdateDraftSchema = z.object({
   penulis: z.string().trim().max(80).optional(),
   seoTitle: z.string().trim().max(120).optional(),
   seoDesc: z.string().trim().max(260).optional(),
+  publish: z.boolean().optional(),
 })
 
 /**
@@ -1004,9 +1037,10 @@ const agentUpdateDraftSchema = z.object({
  * KETAT:
  * - Hanya izinkan artikel berstatus `draft` (tolak `published` dengan HTTP 403, tidak ada -> 404).
  * - Bila `kategori` diubah, wajib cocok dengan `KATEGORI_LIST`.
- * - Bila `konten` diubah, wajib lolos quality gate (>= 800 kata & evaluateMarkdown() >= 80),
- *   pre-render `kontenHtml`, dan hitung ulang `waktuBaca`.
- * - Hard-lock `status: 'draft'` (tidak pernah mengubah status menjadi `published`).
+ * - Bila `konten` diubah (atau saat menayangkan via `publish: true`), wajib lolos quality gate
+ *   (>= 800 kata & evaluateMarkdown() >= 80), pre-render `kontenHtml`, dan hitung ulang `waktuBaca`.
+ * - Jika `AGENT_ALLOW_AUTO_PUBLISH=false` (default), status selalu dikunci `'draft'`.
+ * - Hanya boleh berubah ke `'published'` bila `AGENT_ALLOW_AUTO_PUBLISH=true` DAN `publish === true`.
  */
 export async function agentUpdateDraft(
   slug: string,
@@ -1053,17 +1087,22 @@ export async function agentUpdateDraft(
     input.tags !== undefined ||
     input.penulis !== undefined ||
     input.seoTitle !== undefined ||
-    input.seoDesc !== undefined
+    input.seoDesc !== undefined ||
+    input.publish !== undefined
 
   if (!hasAnyField) {
     throw new AgentServiceError(
-      'Minimal satu field yang dapat diperbarui (judul, konten, kategori, ringkasan, tags, penulis, seoTitle, atau seoDesc) wajib disertakan.',
+      'Minimal satu field yang dapat diperbarui (judul, konten, kategori, ringkasan, tags, penulis, seoTitle, seoDesc, atau publish) wajib disertakan.',
       400
     )
   }
 
+  const config = await getAgentConfig()
+  const shouldPublish = config.allowAutoPublish && input.publish === true
+  const finalStatus: 'draft' | 'published' = shouldPublish ? 'published' : 'draft'
+
   const updatePayload: Parameters<typeof updateArtikel>[1] = {
-    status: 'draft',
+    status: finalStatus,
   }
   const updatedFields: string[] = []
 
@@ -1089,6 +1128,16 @@ export async function agentUpdateDraft(
     finalKategori = kategoriInfo.nama
     updatePayload.kategori = kategoriInfo.nama
     updatedFields.push('kategori')
+  } else if (shouldPublish) {
+    const existingKategori =
+      cariKategoriByNama(existing.kategori) || cariKategoriBySlug(existing.kategori)
+    if (!existingKategori) {
+      const validNames = KATEGORI_LIST.map((k) => k.nama).join(', ')
+      throw new AgentServiceError(
+        `Kategori draft "${existing.kategori}" tidak valid untuk ditayangkan. Pilih salah satu kategori resmi: ${validNames}.`,
+        422
+      )
+    }
   }
 
   if (input.judul !== undefined) {
@@ -1108,12 +1157,12 @@ export async function agentUpdateDraft(
     updatedFields.push('tags')
   }
 
-  if (input.konten !== undefined) {
-    const cleanKonten = sanitizeLatexMath(input.konten).trim()
+  if (input.konten !== undefined || shouldPublish) {
+    const cleanKonten = sanitizeLatexMath(input.konten ?? existing.konten).trim()
     const wordCount = countMarkdownWords(cleanKonten)
     if (wordCount < AGENT_MIN_WORD_COUNT) {
       throw new AgentServiceError(
-        `Konten revisi terlalu pendek (${wordCount} kata). Minimal ${AGENT_MIN_WORD_COUNT} kata diperlukan agar memenuhi standar editorial AdSense.`,
+        `Konten artikel terlalu pendek (${wordCount} kata). Minimal ${AGENT_MIN_WORD_COUNT} kata diperlukan agar memenuhi standar editorial AdSense.`,
         422,
         { wordCount, minWordCount: AGENT_MIN_WORD_COUNT }
       )
@@ -1124,7 +1173,7 @@ export async function agentUpdateDraft(
     })
     if (report.overall < AGENT_MIN_QUALITY_SCORE || report.status === 'FAIL') {
       throw new AgentServiceError(
-        `Skor kualitas konten revisi (${report.overall}/100) belum memenuhi batas minimal ${AGENT_MIN_QUALITY_SCORE}. Perbaiki struktur dan kedalaman teknis terlebih dahulu.`,
+        `Skor kualitas konten (${report.overall}/100) belum memenuhi batas minimal ${AGENT_MIN_QUALITY_SCORE}. Perbaiki struktur dan kedalaman teknis terlebih dahulu.`,
         422,
         {
           qualityScore: report.overall,
@@ -1141,10 +1190,12 @@ export async function agentUpdateDraft(
     qualityScore = report.overall
     qualityStatus = report.status
 
-    updatePayload.konten = cleanKonten
-    updatePayload.kontenHtml = renderMarkdown(cleanKonten)
-    updatePayload.waktuBaca = finalWaktuBaca
-    updatedFields.push('konten', 'kontenHtml', 'waktuBaca')
+    if (input.konten !== undefined) {
+      updatePayload.konten = cleanKonten
+      updatePayload.kontenHtml = renderMarkdown(cleanKonten)
+      updatePayload.waktuBaca = finalWaktuBaca
+      updatedFields.push('konten', 'kontenHtml', 'waktuBaca')
+    }
   }
 
   if (input.ringkasan !== undefined) {
@@ -1165,6 +1216,10 @@ export async function agentUpdateDraft(
     updatedFields.push('seoDesc')
   }
 
+  if (finalStatus === 'published') {
+    updatedFields.push('status')
+  }
+
   updatePayload.diperbarui = new Date().toISOString().split('T')[0]
 
   const updated = await updateArtikel(existing.slug, updatePayload)
@@ -1172,12 +1227,20 @@ export async function agentUpdateDraft(
     throw new AgentServiceError('Gagal memperbarui draft artikel di Cloudflare D1.', 500)
   }
 
+  if (finalStatus === 'published') {
+    triggerPostPublishEffects(existing.slug)
+  }
+
   return {
     slug: existing.slug,
     judul: finalJudul,
     kategori: finalKategori,
     penulis: finalPenulis,
-    status: 'draft',
+    status: finalStatus,
+    autoPublishAllowed: config.allowAutoPublish,
+    ...(finalStatus === 'published'
+      ? { publicUrl: `${SITE_URL}/artikel/${existing.slug}` }
+      : {}),
     waktuBaca: finalWaktuBaca,
     wordCount: finalWordCount,
     ...(qualityScore !== undefined ? { qualityScore } : {}),
