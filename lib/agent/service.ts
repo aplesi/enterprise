@@ -1,0 +1,546 @@
+// lib/agent/service.ts
+// Service layer bersama untuk REST API v1 (/api/agent/v1/*) dan MCP Streamable HTTP (/api/agent/mcp).
+// Menegakkan guardrail AdSense ketat: draft-only, minimal 800 kata, quality score >= 80,
+// kategori resmi KATEGORI_LIST, deduplikasi D1, kuota harian atomik D1, dan gambar Cloudinary.
+
+import slugify from 'slugify'
+import { z } from 'zod'
+import { cariKategoriByNama, cariKategoriBySlug, KATEGORI_LIST, type KategoriInfo } from '@/config/kategori'
+import { getPenulisProfileByNama } from '@/config/penulis'
+import {
+  generateGambarDenganFallback,
+  getContextualAquacultureFallback,
+} from '@/lib/ai/cloudflare-image'
+import { buildFallbackImagePrompt, truncateAtWordBoundary } from '@/lib/ai/groq'
+import { sanitizeLatexMath } from '@/lib/ai/skills/article-writer-skill'
+import { getAgentConfig } from '@/lib/auth/agent'
+import {
+  generateUniqueSlug,
+  getAllExistingSlugsAndTitles,
+  getArtikelBySlug,
+  insertArtikel,
+  updateArtikel,
+} from '@/lib/db/artikel'
+import { query, queryFirst } from '@/lib/db/d1'
+import { renderMarkdown } from '@/lib/markdown'
+import { DEFAULT_CONFIG } from '@/lib/quality/engine/config'
+import { evaluateMarkdown } from '@/lib/quality/engine/core'
+import type { QualityReport } from '@/lib/quality/types'
+import type { AgentDraftInput, AgentDraftResult } from '@/types'
+
+const SITE_URL = 'https://aplesi.my.id'
+export const AGENT_MIN_WORD_COUNT = 800
+export const AGENT_MIN_QUALITY_SCORE = 80
+const TITLE_DUPLICATE_JACCARD_THRESHOLD = 0.8
+
+const LISTING_COLUMNS =
+  'slug, judul, ringkasan, gambar, kategori, tags, penulis, tanggal, waktu_baca'
+
+export class AgentServiceError extends Error {
+  status: number
+  details?: Record<string, unknown>
+
+  constructor(message: string, status = 400, details?: Record<string, unknown>) {
+    super(message)
+    this.name = 'AgentServiceError'
+    this.status = status
+    this.details = details
+  }
+}
+
+export interface AgentArticleSummary {
+  slug: string
+  judul: string
+  ringkasan: string
+  gambar: string
+  kategori: string
+  tags: string[]
+  penulis: string
+  tanggal: string
+  waktuBaca: number
+  url: string
+}
+
+export interface AgentArticleDetail extends AgentArticleSummary {
+  konten: string
+  diperbarui?: string
+  seoTitle?: string
+  seoDesc?: string
+}
+
+export interface AgentListArticlesResult {
+  items: AgentArticleSummary[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export interface AgentQualityEvaluationResult {
+  wordCount: number
+  minWordCount: number
+  meetsMinWords: boolean
+  minQualityScore: number
+  eligibleForDraft: boolean
+  report: QualityReport
+}
+
+export interface AgentGenerateDraftImageResult {
+  slug: string
+  gambarUrl: string
+  source: 'ai' | 'placeholder'
+  status: 'draft'
+  adminEditUrl: string
+}
+
+const agentDraftSchema = z.object({
+  judul: z
+    .string({ required_error: 'Judul artikel wajib diisi.' })
+    .trim()
+    .min(10, 'Judul artikel minimal 10 karakter.')
+    .max(180, 'Judul artikel maksimal 180 karakter.'),
+  konten: z
+    .string({ required_error: 'Konten markdown artikel wajib diisi.' })
+    .trim()
+    .min(200, 'Konten artikel terlalu pendek.'),
+  ringkasan: z.string().trim().max(400).optional(),
+  kategori: z
+    .string({ required_error: 'Kategori artikel wajib diisi.' })
+    .trim()
+    .min(2, 'Kategori artikel wajib diisi.'),
+  tags: z
+    .array(z.string().trim().min(1).max(50))
+    .max(10, 'Maksimal 10 tag diperbolehkan.')
+    .optional(),
+  penulis: z.string().trim().max(80).optional(),
+  seoTitle: z.string().trim().max(120).optional(),
+  seoDesc: z.string().trim().max(260).optional(),
+  slug: z.string().trim().max(120).optional(),
+})
+
+function safeParseTags(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw.filter((item): item is string => typeof item === 'string')
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed: unknown = JSON.parse(raw)
+      if (Array.isArray(parsed)) {
+        return parsed.filter((item): item is string => typeof item === 'string')
+      }
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+export function countMarkdownWords(markdown: string): number {
+  const plain = markdown
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`[^`]*`/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[#>*_|~`-]+/g, ' ')
+    .trim()
+
+  if (!plain) return 0
+  return plain.split(/\s+/).filter(Boolean).length
+}
+
+function tokenizeNormalizedTitle(title: string): string[] {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((token) => token.length >= 2)
+}
+
+function computeJaccardSimilarity(tokensA: string[], tokensB: string[]): number {
+  if (tokensA.length === 0 || tokensB.length === 0) return 0
+  const setA = new Set(tokensA)
+  const setB = new Set(tokensB)
+  let intersection = 0
+  for (const token of setA) {
+    if (setB.has(token)) intersection += 1
+  }
+  const union = setA.size + setB.size - intersection
+  return union === 0 ? 0 : intersection / union
+}
+
+function findDuplicateTopic(
+  candidateTitle: string,
+  candidateBaseSlug: string,
+  existing: { slugs: string[]; titles: string[] }
+): string | null {
+  const normalizedSlug = candidateBaseSlug.toLowerCase()
+  if (existing.slugs.some((s) => s.toLowerCase() === normalizedSlug)) {
+    return candidateBaseSlug
+  }
+
+  const normalizedTitle = candidateTitle.trim().toLowerCase()
+  const candidateTokens = tokenizeNormalizedTitle(candidateTitle)
+
+  for (const existingTitle of existing.titles) {
+    if (existingTitle.trim().toLowerCase() === normalizedTitle) {
+      return existingTitle
+    }
+    const existingTokens = tokenizeNormalizedTitle(existingTitle)
+    if (candidateTokens.length >= 4 && existingTokens.length >= 4) {
+      const sim = computeJaccardSimilarity(candidateTokens, existingTokens)
+      if (sim >= TITLE_DUPLICATE_JACCARD_THRESHOLD) {
+        return existingTitle
+      }
+    }
+  }
+
+  return null
+}
+
+function extractAutoSummary(markdown: string): string {
+  const lines = markdown
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(
+      (line) =>
+        line.length > 40 &&
+        !line.startsWith('#') &&
+        !line.startsWith('>') &&
+        !line.startsWith('-') &&
+        !line.startsWith('*') &&
+        !line.startsWith('|') &&
+        !line.startsWith('```')
+    )
+  const raw = (lines[0] || markdown)
+    .replace(/\*\*|__|\*|_/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return truncateAtWordBoundary(raw, 160)
+}
+
+/**
+ * Mengambil daftar artikel berstatus `published` dengan filter kata kunci & kategori.
+ */
+export async function agentListArticles(params: {
+  q?: string
+  kategori?: string
+  limit?: number
+  offset?: number
+} = {}): Promise<AgentListArticlesResult> {
+  const limit = Math.min(Math.max(1, Math.floor(params.limit ?? 20)), 50)
+  const offset = Math.max(0, Math.floor(params.offset ?? 0))
+
+  const conditions: string[] = [`status = 'published'`]
+  const sqlParams: (string | number)[] = []
+
+  if (params.kategori?.trim()) {
+    const resolved =
+      cariKategoriByNama(params.kategori) || cariKategoriBySlug(params.kategori)
+    const kategoriNama = resolved ? resolved.nama : params.kategori.trim()
+    conditions.push('kategori = ?')
+    sqlParams.push(kategoriNama)
+  }
+
+  if (params.q?.trim()) {
+    const like = `%${params.q.trim()}%`
+    conditions.push('(judul LIKE ? OR ringkasan LIKE ? OR tags LIKE ?)')
+    sqlParams.push(like, like, like)
+  }
+
+  const whereClause = conditions.join(' AND ')
+
+  const countRow = await queryFirst<{ total: number }>(
+    `SELECT COUNT(*) as total FROM artikel WHERE ${whereClause}`,
+    [...sqlParams]
+  )
+  const total = countRow?.total || 0
+
+  const { results } = await query<Record<string, unknown>>(
+    `SELECT ${LISTING_COLUMNS} FROM artikel WHERE ${whereClause} ORDER BY tanggal DESC LIMIT ? OFFSET ?`,
+    [...sqlParams, limit, offset]
+  )
+
+  const items: AgentArticleSummary[] = results.map((row) => {
+    const slug = String(row.slug || '')
+    return {
+      slug,
+      judul: String(row.judul || ''),
+      ringkasan: String(row.ringkasan || ''),
+      gambar: String(row.gambar || '/images/og-default.png'),
+      kategori: String(row.kategori || 'Tips & Trik'),
+      tags: safeParseTags(row.tags),
+      penulis: String(row.penulis || 'Tim Redaksi APLESI'),
+      tanggal: String(row.tanggal || ''),
+      waktuBaca:
+        typeof row.waktu_baca === 'number' && row.waktu_baca > 0 ? row.waktu_baca : 1,
+      url: `${SITE_URL}/artikel/${slug}`,
+    }
+  })
+
+  return { items, total, limit, offset }
+}
+
+/**
+ * Mengambil detail 1 artikel berstatus `published` berdasarkan slug.
+ */
+export async function agentGetArticle(slug: string): Promise<AgentArticleDetail> {
+  const cleanSlug = slug.trim()
+  if (!cleanSlug) {
+    throw new AgentServiceError('Parameter slug artikel wajib diisi.', 400)
+  }
+
+  const artikel = await getArtikelBySlug(cleanSlug)
+  if (!artikel || artikel.status !== 'published') {
+    throw new AgentServiceError('Artikel tidak ditemukan atau belum dipublikasikan.', 404)
+  }
+
+  return {
+    slug: artikel.slug,
+    judul: artikel.judul,
+    ringkasan: artikel.ringkasan,
+    konten: artikel.konten,
+    gambar: artikel.gambar,
+    kategori: artikel.kategori,
+    tags: artikel.tags,
+    penulis: artikel.penulis,
+    tanggal: artikel.tanggal,
+    diperbarui: artikel.diperbarui,
+    seoTitle: artikel.seoTitle,
+    seoDesc: artikel.seoDesc,
+    waktuBaca: artikel.waktuBaca || 1,
+    url: `${SITE_URL}/artikel/${artikel.slug}`,
+  }
+}
+
+/**
+ * Mengembalikan daftar kategori resmi APLESI dari single source of truth `config/kategori.ts`.
+ */
+export function agentListCategories(): KategoriInfo[] {
+  return KATEGORI_LIST
+}
+
+/**
+ * Mengevaluasi kualitas konten Markdown memakai engine kualitas APLESI (`evaluateMarkdown`).
+ */
+export function agentEvaluateQuality(input: {
+  konten: string
+  keywords?: string[]
+}): AgentQualityEvaluationResult {
+  if (!input.konten?.trim()) {
+    throw new AgentServiceError('Konten markdown wajib diisi untuk evaluasi kualitas.', 400)
+  }
+
+  const cleanKonten = sanitizeLatexMath(input.konten).trim()
+  const wordCount = countMarkdownWords(cleanKonten)
+  const report = evaluateMarkdown(cleanKonten, DEFAULT_CONFIG, {
+    keywords: input.keywords,
+  })
+
+  const meetsMinWords = wordCount >= AGENT_MIN_WORD_COUNT
+  const eligibleForDraft =
+    meetsMinWords && report.overall >= AGENT_MIN_QUALITY_SCORE && report.status !== 'FAIL'
+
+  return {
+    wordCount,
+    minWordCount: AGENT_MIN_WORD_COUNT,
+    meetsMinWords,
+    minQualityScore: AGENT_MIN_QUALITY_SCORE,
+    eligibleForDraft,
+    report,
+  }
+}
+
+/**
+ * Membuat draft artikel baru di Cloudflare D1 dengan guardrail ketat:
+ * - Validasi Zod & taksonomi KATEGORI_LIST
+ * - Minimal 800 kata & skor evaluateMarkdown() >= 80
+ * - Deduplikasi judul & slug terhadap D1
+ * - Kuota harian atomik dari D1 COUNT(*) <= AGENT_DAILY_DRAFT_LIMIT
+ * - Hard-lock status = 'draft' (tidak pernah auto-publish, tidak ping search engine, tidak menyentuh GitHub)
+ */
+export async function agentCreateDraft(rawInput: unknown): Promise<AgentDraftResult> {
+  const parsedResult = agentDraftSchema.safeParse(rawInput)
+  if (!parsedResult.success) {
+    const firstIssue = parsedResult.error.issues[0]
+    throw new AgentServiceError(
+      firstIssue?.message || 'Payload draft artikel tidak valid.',
+      400,
+      {
+        issues: parsedResult.error.issues.map((issue) => ({
+          path: issue.path.join('.'),
+          message: issue.message,
+        })),
+      }
+    )
+  }
+
+  const input: AgentDraftInput = parsedResult.data
+
+  // 1. Validasi kategori resmi KATEGORI_LIST (cegah artikel off-topic)
+  const kategoriInfo =
+    cariKategoriByNama(input.kategori) || cariKategoriBySlug(input.kategori)
+  if (!kategoriInfo) {
+    const validNames = KATEGORI_LIST.map((k) => k.nama).join(', ')
+    throw new AgentServiceError(
+      `Kategori "${input.kategori}" tidak valid. Pilih salah satu kategori resmi: ${validNames}.`,
+      422
+    )
+  }
+
+  // 2. Sanitasi konten & cek minimal 800 kata
+  const cleanKonten = sanitizeLatexMath(input.konten).trim()
+  const wordCount = countMarkdownWords(cleanKonten)
+  if (wordCount < AGENT_MIN_WORD_COUNT) {
+    throw new AgentServiceError(
+      `Konten artikel terlalu pendek (${wordCount} kata). Minimal ${AGENT_MIN_WORD_COUNT} kata diperlukan agar memenuhi standar editorial AdSense.`,
+      422,
+      { wordCount, minWordCount: AGENT_MIN_WORD_COUNT }
+    )
+  }
+
+  // 3. Evaluasi mutu via engine kualitas APLESI (skor >= 80)
+  const qualityReport = evaluateMarkdown(cleanKonten, DEFAULT_CONFIG, {
+    keywords: input.tags,
+  })
+  if (qualityReport.overall < AGENT_MIN_QUALITY_SCORE || qualityReport.status === 'FAIL') {
+    throw new AgentServiceError(
+      `Skor kualitas artikel (${qualityReport.overall}/100) belum memenuhi batas minimal ${AGENT_MIN_QUALITY_SCORE}. Perbaiki struktur dan kedalaman teknis terlebih dahulu.`,
+      422,
+      {
+        qualityScore: qualityReport.overall,
+        qualityStatus: qualityReport.status,
+        warnings: qualityReport.warnings,
+        recommendations: qualityReport.recommendations,
+      }
+    )
+  }
+
+  // 4. Cek kuota harian draft secara atomik di Cloudflare D1
+  const config = await getAgentConfig()
+  const dailyRow = await queryFirst<{ total: number }>(
+    `SELECT COUNT(*) as total FROM artikel WHERE status = 'draft' AND date(created_at) = date('now')`
+  )
+  const currentDailyDrafts = dailyRow?.total || 0
+  if (currentDailyDrafts >= config.dailyDraftLimit) {
+    throw new AgentServiceError(
+      `Kuota pembuatan draft harian (${config.dailyDraftLimit} draft/hari) telah tercapai. Tinjau atau publikasikan draft di /admin/artikel terlebih dahulu.`,
+      429,
+      {
+        dailyDraftCount: currentDailyDrafts,
+        dailyDraftLimit: config.dailyDraftLimit,
+      }
+    )
+  }
+
+  // 5. Deduplikasi judul & slug terhadap seluruh artikel di D1
+  const rawBaseSlug = input.slug?.trim() || input.judul
+  const baseSlug = slugify(rawBaseSlug, { lower: true, strict: true, locale: 'id' }) || 'artikel'
+  const existing = await getAllExistingSlugsAndTitles()
+  const duplicateMatch = findDuplicateTopic(input.judul, baseSlug, existing)
+  if (duplicateMatch) {
+    throw new AgentServiceError(
+      `Artikel dengan judul atau topik serupa sudah ada di database: "${duplicateMatch}".`,
+      409,
+      { duplicateMatch }
+    )
+  }
+
+  const finalSlug = await generateUniqueSlug(baseSlug)
+
+  // 6. Normalisasi metadata, penulis resmi, pre-render HTML, dan hard-lock status = 'draft'
+  const penulisResmi = getPenulisProfileByNama(input.penulis || 'Tim Redaksi APLESI').nama
+  const cleanRingkasan = truncateAtWordBoundary(
+    input.ringkasan?.trim() || extractAutoSummary(cleanKonten),
+    160
+  )
+  const cleanSeoTitle = truncateAtWordBoundary(input.seoTitle?.trim() || input.judul, 60)
+  const cleanSeoDesc = truncateAtWordBoundary(input.seoDesc?.trim() || cleanRingkasan, 160)
+  const waktuBaca = Math.max(1, Math.ceil(wordCount / 200))
+  const tanggal = new Date().toISOString().split('T')[0]
+  const kontenHtml = renderMarkdown(cleanKonten)
+  const fallbackGambar = getContextualAquacultureFallback(finalSlug)
+
+  const insertedId = await insertArtikel({
+    slug: finalSlug,
+    judul: input.judul,
+    ringkasan: cleanRingkasan,
+    konten: cleanKonten,
+    kontenHtml,
+    gambar: fallbackGambar,
+    kategori: kategoriInfo.nama,
+    tags: input.tags || [],
+    penulis: penulisResmi,
+    tanggal,
+    waktuBaca,
+    seoTitle: cleanSeoTitle,
+    seoDesc: cleanSeoDesc,
+    status: 'draft',
+  })
+
+  return {
+    id: insertedId,
+    slug: finalSlug,
+    judul: input.judul,
+    kategori: kategoriInfo.nama,
+    penulis: penulisResmi,
+    status: 'draft',
+    waktuBaca,
+    wordCount,
+    qualityScore: qualityReport.overall,
+    qualityStatus: qualityReport.status,
+    adminEditUrl: `/admin/artikel/${finalSlug}`,
+    dailyDraftCount: currentDailyDrafts + 1,
+    dailyDraftLimit: config.dailyDraftLimit,
+  }
+}
+
+/**
+ * Membuat gambar ilustrasi dan mengunggahnya ke Cloudinary (via generateGambarDenganFallback)
+ * lalu memperbarui kolom `gambar` di D1.
+ * KETAT: Hanya diizinkan untuk artikel berstatus `draft` — artikel `published` ditolak (403).
+ */
+export async function agentGenerateDraftImage(
+  slug: string,
+  prompt?: string
+): Promise<AgentGenerateDraftImageResult> {
+  const cleanSlug = slug.trim()
+  if (!cleanSlug) {
+    throw new AgentServiceError('Parameter slug artikel wajib diisi.', 400)
+  }
+
+  const artikel = await getArtikelBySlug(cleanSlug, { includeDrafts: true })
+  if (!artikel) {
+    throw new AgentServiceError(`Artikel dengan slug "${cleanSlug}" tidak ditemukan.`, 404)
+  }
+
+  if (artikel.status !== 'draft') {
+    throw new AgentServiceError(
+      'Pembuatan gambar melalui agen hanya diizinkan untuk artikel berstatus draft. Artikel yang sudah terbit harus dikelola melalui panel admin.',
+      403
+    )
+  }
+
+  const finalPrompt =
+    prompt?.trim() || buildFallbackImagePrompt(artikel.judul, artikel.kategori)
+
+  const imgResult = await generateGambarDenganFallback(finalPrompt, artikel.slug, {
+    judul: artikel.judul,
+    kategori: artikel.kategori,
+  })
+
+  const updated = await updateArtikel(artikel.slug, { gambar: imgResult.url })
+  if (!updated) {
+    throw new AgentServiceError(
+      'Gagal memperbarui URL gambar artikel di database Cloudflare D1.',
+      500
+    )
+  }
+
+  return {
+    slug: artikel.slug,
+    gambarUrl: imgResult.url,
+    source: imgResult.source,
+    status: 'draft',
+    adminEditUrl: `/admin/artikel/${artikel.slug}`,
+  }
+}

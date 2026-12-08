@@ -3,6 +3,17 @@
 
 // In-memory fallback untuk local development tanpa koneksi CF KV
 const localStore = new Map<string, string>()
+const localExpiry = new Map<string, number>()
+
+function isLocalExpired(key: string): boolean {
+  const expiresAt = localExpiry.get(key)
+  if (expiresAt !== undefined && Date.now() >= expiresAt) {
+    localStore.delete(key)
+    localExpiry.delete(key)
+    return true
+  }
+  return false
+}
 
 function hasConfig() {
   const CF_ACCOUNT_ID = process.env.CF_ACCOUNT_ID
@@ -24,11 +35,12 @@ function getHeaders() {
 
 export async function kvGet(key: string): Promise<string | null> {
   if (!hasConfig()) {
+    if (isLocalExpired(key)) return null
     return localStore.get(key) || null
   }
   
   try {
-    const res = await fetch(`${getBaseUrl()}/values/${key}`, { headers: getHeaders() })
+    const res = await fetch(`${getBaseUrl()}/values/${encodeURIComponent(key)}`, { headers: getHeaders() })
     if (!res.ok) return null
     return await res.text()
   } catch {
@@ -36,14 +48,25 @@ export async function kvGet(key: string): Promise<string | null> {
   }
 }
 
-export async function kvSet(key: string, value: string): Promise<boolean> {
+export async function kvSet(key: string, value: string, expirationTtl?: number): Promise<boolean> {
+  const normalizedTtl =
+    typeof expirationTtl === 'number' && Number.isFinite(expirationTtl) && expirationTtl > 0
+      ? Math.max(60, Math.floor(expirationTtl))
+      : undefined
+
   if (!hasConfig()) {
     localStore.set(key, value)
+    if (normalizedTtl !== undefined) {
+      localExpiry.set(key, Date.now() + normalizedTtl * 1000)
+    } else {
+      localExpiry.delete(key)
+    }
     return true
   }
   
   try {
-    const res = await fetch(`${getBaseUrl()}/values/${key}`, {
+    const ttlQuery = normalizedTtl !== undefined ? `?expiration_ttl=${normalizedTtl}` : ''
+    const res = await fetch(`${getBaseUrl()}/values/${encodeURIComponent(key)}${ttlQuery}`, {
       method: 'PUT',
       headers: getHeaders(),
       body: value,
@@ -57,11 +80,12 @@ export async function kvSet(key: string, value: string): Promise<boolean> {
 export async function kvDelete(key: string): Promise<boolean> {
   if (!hasConfig()) {
     localStore.delete(key)
+    localExpiry.delete(key)
     return true
   }
   
   try {
-    const res = await fetch(`${getBaseUrl()}/values/${key}`, {
+    const res = await fetch(`${getBaseUrl()}/values/${encodeURIComponent(key)}`, {
       method: 'DELETE',
       headers: getHeaders(),
     })
@@ -73,7 +97,7 @@ export async function kvDelete(key: string): Promise<boolean> {
 
 export async function kvList(prefix?: string): Promise<string[]> {
   if (!hasConfig()) {
-    const keys = Array.from(localStore.keys())
+    const keys = Array.from(localStore.keys()).filter((k) => !isLocalExpired(k))
     if (prefix) return keys.filter(k => k.startsWith(prefix))
     return keys
   }

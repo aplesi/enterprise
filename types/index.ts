@@ -225,3 +225,82 @@ export interface RouterAccountQuotaResult {
   models: RouterModelQuotaInfo[]
 }
 
+// --- Muse.ai Agent Integration (Tahap 1: REST v1 + MCP Streamable HTTP + Webhook) ---
+export type AgentScope =
+  | 'articles:read'
+  | 'categories:read'
+  | 'articles:draft'
+  | 'images:generate'
+
+export interface AgentAuthContext {
+  keyId: string
+  scopes: AgentScope[]
+  source: 'kv' | 'env'
+}
+
+export interface AgentDraftInput {
+  judul: string
+  konten: string
+  ringkasan?: string
+  kategori: string
+  tags?: string[]
+  penulis?: string
+  seoTitle?: string
+  seoDesc?: string
+  slug?: string
+}
+
+export interface AgentDraftResult {
+  id: number
+  slug: string
+  judul: string
+  kategori: string
+  penulis: string
+  status: 'draft'
+  waktuBaca: number
+  wordCount: number
+  qualityScore: number
+  qualityStatus: 'PASS' | 'WARNING' | 'FAIL'
+  adminEditUrl: string
+  dailyDraftCount: number
+  dailyDraftLimit: number
+}
+
+export interface McpToolAnnotations {
+  readOnlyHint: boolean
+  destructiveHint: boolean
+  idempotentHint?: boolean
+  openWorldHint?: boolean
+}
+
+export interface McpToolDefinition {
+  name: string
+  description: string
+  inputSchema: {
+    type: 'object'
+    properties: Record<string, Record<string, unknown>>
+    required?: string[]
+  }
+  annotations: McpToolAnnotations
+}
+
+export interface McpJsonRpcRequest {
+  jsonrpc: '2.0'
+  id?: string | number | null
+  method: string
+  params?: Record<string, unknown>
+}
+
+export interface McpJsonRpcError {
+  code: number
+  message: string
+  data?: unknown
+}
+
+export interface McpJsonRpcResponse {
+  jsonrpc: '2.0'
+  id: string | number | null
+  result?: unknown
+  error?: McpJsonRpcError
+}
+

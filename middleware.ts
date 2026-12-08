@@ -4,10 +4,18 @@ import { verifySessionToken } from '@/lib/auth/crypto'
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl
 
-  // Tentukan apakah ini API route yang perlu diproteksi
+  // Tentukan apakah ini API route yang perlu diproteksi cookie admin.
+  // Route /api/agent/* dan /api/webhooks memakai autentikasi khusus (Bearer API Key / HMAC-SHA256)
+  // yang diverifikasi ketat di masing-masing route handler.
   const isApiRoute = pathname.startsWith('/api/')
-  const isPublicApi = pathname.startsWith('/api/auth/') || pathname.startsWith('/api/subscriber') || pathname.startsWith('/api/ads-config') || pathname === '/api/news'
-  const isProtectedApi = isApiRoute && !isPublicApi
+  const isPublicOrDelegatedApi =
+    pathname.startsWith('/api/auth/') ||
+    pathname.startsWith('/api/subscriber') ||
+    pathname.startsWith('/api/ads-config') ||
+    pathname === '/api/news' ||
+    pathname.startsWith('/api/agent/') ||
+    pathname === '/api/webhooks'
+  const isProtectedApi = isApiRoute && !isPublicOrDelegatedApi
 
   // Proteksi semua route /admin/* kecuali /admin/login, dan semua protected API
   if ((pathname.startsWith('/admin') && pathname !== '/admin/login') || isProtectedApi) {

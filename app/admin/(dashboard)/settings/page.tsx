@@ -7,7 +7,7 @@ import {
   Settings as SettingsIcon, Loader2, Save, XCircle, Check,
   Eye, EyeOff, ExternalLink, RefreshCw, CheckCircle2,
   Clock, Key, Zap, Cpu, Plus, Trash2, AlertTriangle,
-  Sparkles, Image as ImageIcon
+  Sparkles, Image as ImageIcon, Bot, Copy, ShieldCheck
 } from 'lucide-react'
 import type { AiImageTestResult } from '@/types'
 
@@ -191,6 +191,9 @@ export default function SettingsPage() {
   // Cloudinary state
   const [testingCloudinary, setTestingCloudinary] = useState(false)
   const [cloudinaryTestResult, setCloudinaryTestResult] = useState<{ success: boolean; message: string } | null>(null)
+
+  // Muse.ai Agent state
+  const [copiedField, setCopiedField] = useState<string | null>(null)
 
   useEffect(() => {
     fetch('/api/settings')
@@ -396,6 +399,69 @@ export default function SettingsPage() {
       }, 3000)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan Cloudinary')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function generateSecureToken(prefix: string): string {
+    const bytes = new Uint8Array(24)
+    crypto.getRandomValues(bytes)
+    const hex = Array.from(bytes)
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('')
+    return `${prefix}${hex}`
+  }
+
+  async function copyToClipboard(fieldId: string, text: string) {
+    if (!text) return
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedField(fieldId)
+      setTimeout(() => {
+        setCopiedField((prev) => (prev === fieldId ? null : prev))
+      }, 2000)
+    } catch {
+      setError('Gagal menyalin ke clipboard. Silakan salin secara manual.')
+    }
+  }
+
+  async function simpanMuseAgent() {
+    setSaving(true)
+    setError('')
+    try {
+      const limitNum = parseInt(values['AGENT_DAILY_DRAFT_LIMIT'] || '3', 10)
+      const normalizedLimit = Number.isFinite(limitNum) && limitNum > 0 ? String(limitNum) : '3'
+      const payload = {
+        MUSE_AGENT_API_KEY: values['MUSE_AGENT_API_KEY'] || '',
+        MUSE_WEBHOOK_SECRET: values['MUSE_WEBHOOK_SECRET'] || '',
+        AGENT_DAILY_DRAFT_LIMIT: normalizedLimit,
+      }
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const data = (await res.json()) as { success?: boolean; error?: string }
+      if (!data.success) throw new Error(data.error || 'Gagal menyimpan pengaturan Agen Muse.ai')
+      setValues((prev) => ({ ...prev, AGENT_DAILY_DRAFT_LIMIT: normalizedLimit }))
+      setSaved((prev) => ({
+        ...prev,
+        MUSE_AGENT_API_KEY: true,
+        MUSE_WEBHOOK_SECRET: true,
+        AGENT_DAILY_DRAFT_LIMIT: true,
+      }))
+      setTimeout(() => {
+        setSaved((prev) => {
+          const copy = { ...prev }
+          delete copy.MUSE_AGENT_API_KEY
+          delete copy.MUSE_WEBHOOK_SECRET
+          delete copy.AGENT_DAILY_DRAFT_LIMIT
+          return copy
+        })
+      }, 3000)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan Agen Muse.ai')
     } finally {
       setSaving(false)
     }
@@ -1185,6 +1251,291 @@ export default function SettingsPage() {
               <span>{cloudinaryTestResult.message}</span>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* ==================== INTEGRASI AGEN MUSE.AI (MCP & REST API) ==================== */}
+      <div className="rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 className="font-bold text-white text-base flex items-center gap-2">
+              <Bot className="h-5 w-5 text-aqua-glow" />
+              Integrasi Agen Muse.ai (MCP &amp; REST API)
+            </h2>
+            <p className="text-xs text-white/50 mt-1">
+              Hubungkan agen Muse.ai secara aman ke portal APLESI melalui protokol MCP Streamable HTTP, REST API v1, dan Webhook HMAC-SHA256.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-300 self-start sm:self-auto shrink-0">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Draft-Only &amp; AdSense-Safe
+          </span>
+        </div>
+
+        {/* Catatan Keamanan Editorial & AdSense */}
+        <div className="rounded-lg border border-aqua-glow/20 bg-aqua-glow/5 p-4 text-xs text-white/75 space-y-1.5 leading-relaxed">
+          <p className="font-semibold text-white">Pagar Keamanan Google AdSense &amp; Editorial:</p>
+          <ul className="list-disc list-inside space-y-1 text-white/70">
+            <li>
+              Semua artikel dari agen <strong className="text-white">muse.ai</strong> dikunci sebagai{' '}
+              <strong className="text-amber-300">Draft</strong> di <code className="bg-white/10 px-1 rounded">/admin/artikel</code>{' '}
+              (tidak pernah auto-publish tanpa tinjauan editor manusia).
+            </li>
+            <li>
+              Wajib lolos <em>quality gate</em> otomatis (<strong className="text-white">minimal 800 kata</strong> &amp; skor mutu{' '}
+              <strong className="text-white">≥ 80</strong>) serta kategori valid APLESI.
+            </li>
+            <li>
+              Gambar ilustrasi yang dihasilkan agen otomatis diunggah dan disimpan ke{' '}
+              <strong className="text-white">Cloudinary</strong>.
+            </li>
+          </ul>
+        </div>
+
+        {/* 3 Field Kredensial & Batas Kuota */}
+        <div className="space-y-4">
+          {/* MUSE_AGENT_API_KEY */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
+                Muse Agent API Key <code className="lowercase font-normal text-white/40 ml-1">(MUSE_AGENT_API_KEY)</code>
+              </label>
+              {saved['MUSE_AGENT_API_KEY'] && (
+                <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
+                  <Check className="h-3.5 w-3.5" /> Tersimpan
+                </span>
+              )}
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <div className="relative flex-1">
+                <input
+                  type={show['MUSE_AGENT_API_KEY'] ? 'text' : 'password'}
+                  value={values['MUSE_AGENT_API_KEY'] || ''}
+                  onChange={(e) => setValues((prev) => ({ ...prev, MUSE_AGENT_API_KEY: e.target.value }))}
+                  placeholder="apl_agent_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                  className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 pr-10 font-mono text-xs text-white placeholder:text-white/35 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShow((prev) => ({ ...prev, MUSE_AGENT_API_KEY: !prev['MUSE_AGENT_API_KEY'] }))
+                  }
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/70 transition-colors"
+                  title="Tampilkan atau sembunyikan API Key"
+                >
+                  {show['MUSE_AGENT_API_KEY'] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextKey = generateSecureToken('apl_agent_')
+                    setValues((prev) => ({ ...prev, MUSE_AGENT_API_KEY: nextKey }))
+                    setShow((prev) => ({ ...prev, MUSE_AGENT_API_KEY: true }))
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-aqua-glow/30 bg-aqua-glow/10 px-3.5 py-2.5 text-xs font-bold text-aqua-glow hover:bg-aqua-glow/20 transition-colors"
+                >
+                  <Key className="h-3.5 w-3.5" />
+                  Generate Key
+                </button>
+                <button
+                  type="button"
+                  onClick={() => copyToClipboard('MUSE_AGENT_API_KEY', values['MUSE_AGENT_API_KEY'] || '')}
+                  disabled={!values['MUSE_AGENT_API_KEY']}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-semibold text-white/80 hover:bg-white/10 transition-colors disabled:opacity-40"
+                >
+                  {copiedField === 'MUSE_AGENT_API_KEY' ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      Disalin
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Salin
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+            <p className="text-xs text-white/50 mt-1.5">
+              Token Bearer scoped (read artikel/kategori, buat draft, generate gambar Cloudinary — tanpa izin publish langsung).
+            </p>
+          </div>
+
+          {/* MUSE_WEBHOOK_SECRET */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
+                Muse Webhook Secret <code className="lowercase font-normal text-white/40 ml-1">(MUSE_WEBHOOK_SECRET)</code>
+              </label>
+              {saved['MUSE_WEBHOOK_SECRET'] && (
+                <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
+                  <Check className="h-3.5 w-3.5" /> Tersimpan
+                </span>
+              )}
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <div className="relative flex-1">
+                <input
+                  type={show['MUSE_WEBHOOK_SECRET'] ? 'text' : 'password'}
+                  value={values['MUSE_WEBHOOK_SECRET'] || ''}
+                  onChange={(e) => setValues((prev) => ({ ...prev, MUSE_WEBHOOK_SECRET: e.target.value }))}
+                  placeholder="apl_whsec_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                  className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 pr-10 font-mono text-xs text-white placeholder:text-white/35 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShow((prev) => ({ ...prev, MUSE_WEBHOOK_SECRET: !prev['MUSE_WEBHOOK_SECRET'] }))
+                  }
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/70 transition-colors"
+                  title="Tampilkan atau sembunyikan Webhook Secret"
+                >
+                  {show['MUSE_WEBHOOK_SECRET'] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextSecret = generateSecureToken('apl_whsec_')
+                    setValues((prev) => ({ ...prev, MUSE_WEBHOOK_SECRET: nextSecret }))
+                    setShow((prev) => ({ ...prev, MUSE_WEBHOOK_SECRET: true }))
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-aqua-glow/30 bg-aqua-glow/10 px-3.5 py-2.5 text-xs font-bold text-aqua-glow hover:bg-aqua-glow/20 transition-colors"
+                >
+                  <Key className="h-3.5 w-3.5" />
+                  Generate Secret
+                </button>
+                <button
+                  type="button"
+                  onClick={() => copyToClipboard('MUSE_WEBHOOK_SECRET', values['MUSE_WEBHOOK_SECRET'] || '')}
+                  disabled={!values['MUSE_WEBHOOK_SECRET']}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-semibold text-white/80 hover:bg-white/10 transition-colors disabled:opacity-40"
+                >
+                  {copiedField === 'MUSE_WEBHOOK_SECRET' ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      Disalin
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Salin
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+            <p className="text-xs text-white/50 mt-1.5">
+              Secret untuk verifikasi tanda tangan HMAC-SHA256 &amp; proteksi replay pada endpoint webhook.
+            </p>
+          </div>
+
+          {/* AGENT_DAILY_DRAFT_LIMIT */}
+          <div className="max-w-xs">
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
+                Batas Draft Harian Agen
+              </label>
+              {saved['AGENT_DAILY_DRAFT_LIMIT'] && (
+                <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
+                  <Check className="h-3.5 w-3.5" /> Tersimpan
+                </span>
+              )}
+            </div>
+            <input
+              type="number"
+              min={1}
+              max={20}
+              value={values['AGENT_DAILY_DRAFT_LIMIT'] ?? '3'}
+              onChange={(e) => setValues((prev) => ({ ...prev, AGENT_DAILY_DRAFT_LIMIT: e.target.value }))}
+              placeholder="3"
+              className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+            />
+            <p className="text-xs text-white/50 mt-1.5">
+              Default <strong>3</strong> draft/hari demi menjaga kualitas konten &amp; keamanan Google AdSense.
+            </p>
+          </div>
+        </div>
+
+        {/* Tombol Simpan Khusus Muse.ai */}
+        <div className="pt-2 border-t border-white/10">
+          <button
+            type="button"
+            onClick={simpanMuseAgent}
+            disabled={saving}
+            className="inline-flex items-center gap-2 rounded-lg gradient-aqua px-4 py-2 text-sm font-bold text-white shadow-glow hover:opacity-90 transition-opacity disabled:opacity-50"
+          >
+            {saving ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Menyimpan...
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4" />
+                Simpan Pengaturan Agen Muse.ai
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Endpoint Siap Pakai */}
+        <div className="rounded-xl border border-white/10 bg-black/20 p-4 space-y-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-white/70">
+            Endpoint Siap Pakai
+          </h3>
+          <div className="space-y-2.5">
+            {(
+              [
+                {
+                  id: 'ep_mcp',
+                  label: 'MCP Streamable HTTP',
+                  url: 'https://aplesi.my.id/api/agent/mcp',
+                },
+                {
+                  id: 'ep_rest',
+                  label: 'REST API v1',
+                  url: 'https://aplesi.my.id/api/agent/v1',
+                },
+                {
+                  id: 'ep_webhook',
+                  label: 'Webhook Receiver (HMAC-SHA256)',
+                  url: 'https://aplesi.my.id/api/webhooks',
+                },
+              ] as const
+            ).map((ep) => (
+              <div
+                key={ep.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3.5 py-2.5"
+              >
+                <div className="min-w-0">
+                  <div className="text-[11px] font-bold text-white/70">{ep.label}</div>
+                  <code className="text-xs font-mono text-aqua-glow break-all">{ep.url}</code>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyToClipboard(ep.id, ep.url)}
+                  className="inline-flex items-center gap-1.5 self-start sm:self-center shrink-0 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/10 transition-colors"
+                >
+                  {copiedField === ep.id ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      Disalin
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Salin
+                    </>
+                  )}
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 

@@ -40,6 +40,9 @@ export const env = {
   nextPublicAdsenseId: process.env.NEXT_PUBLIC_ADSENSE_ID || '',
   affiliateSecret: process.env.AFFILIATE_SECRET || '',
   siteUrl: process.env.SITE_URL || 'https://aplesi.my.id',
+  museAgentApiKey: process.env.MUSE_AGENT_API_KEY || '',
+  museWebhookSecret: process.env.MUSE_WEBHOOK_SECRET || '',
+  agentDailyDraftLimit: Math.max(1, Number.parseInt(process.env.AGENT_DAILY_DRAFT_LIMIT || '3', 10) || 3),
 
   isDev: process.env.NODE_ENV === 'development',
   isProd: process.env.NODE_ENV === 'production',
