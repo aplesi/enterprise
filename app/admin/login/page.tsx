@@ -1,18 +1,46 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Fish, Mail, Lock, Loader2 } from 'lucide-react'
+import { Fish, Mail, Lock, Loader2, Sun, Moon, AlertCircle } from 'lucide-react'
+
+type AdminTheme = 'light' | 'dark'
+
+function readThemeCookie(): AdminTheme {
+  if (typeof document === 'undefined') return 'light'
+  const match = document.cookie.match(/(?:^|;\s*)aplesi_admin_theme=(dark|light)/)
+  return match?.[1] === 'dark' ? 'dark' : 'light'
+}
+
+function writeThemeCookie(theme: AdminTheme): void {
+  document.cookie = `aplesi_admin_theme=${theme}; path=/admin; max-age=31536000; SameSite=Lax`
+}
 
 export default function LoginPage() {
   const router = useRouter()
+  const [theme, setTheme] = useState<AdminTheme>('light')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  async function handleLogin(e: React.FormEvent) {
-    e.preventDefault()
+  useEffect(() => {
+    setTheme(readThemeCookie())
+  }, [])
+
+  function handleToggleTheme() {
+    const nextTheme: AdminTheme = theme === 'dark' ? 'light' : 'dark'
+    setTheme(nextTheme)
+    writeThemeCookie(nextTheme)
+  }
+
+  async function handleLogin() {
+    if (loading) return
+    if (!email.trim() || !password) {
+      setError('Email dan password wajib diisi.')
+      return
+    }
+
     setLoading(true)
     setError('')
 
@@ -20,114 +48,146 @@ export default function LoginPage() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: email.trim(), password }),
       })
 
       if (res.ok) {
         router.push('/admin')
         router.refresh()
       } else {
-        const data = await res.json()
-        setError(data.error || 'Email atau password salah')
+        const data = (await res.json()) as { error?: string }
+        setError(data.error || 'Email atau password salah.')
       }
     } catch {
-      setError('Terjadi kesalahan, coba lagi')
+      setError('Terjadi kesalahan jaringan, silakan coba lagi.')
     } finally {
       setLoading(false)
     }
   }
 
+  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      void handleLogin()
+    }
+  }
+
   return (
-    <div className="relative min-h-screen flex items-center justify-center p-4 gradient-hero overflow-hidden">
-      {/* Background blur circles */}
-      <div className="pointer-events-none absolute -top-40 -left-40 h-[28rem] w-[28rem] rounded-full bg-accent/30 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-40 -right-40 h-[28rem] w-[28rem] rounded-full bg-aqua-glow/20 blur-3xl" />
-      <div className="pointer-events-none absolute left-1/2 top-1/2 h-[40rem] w-[40rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-aqua/10 blur-3xl" />
+    <div
+      className="admin-shell relative min-h-screen flex flex-col items-center justify-center p-4 bg-[var(--admin-bg)] text-[var(--admin-text)]"
+      data-admin-theme={theme}
+    >
+      {/* Top-right Theme Toggle */}
+      <div className="fixed top-4 right-4">
+        <button
+          type="button"
+          onClick={handleToggleTheme}
+          className="admin-btn-secondary text-xs px-3 py-1.5"
+          title={theme === 'dark' ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
+        >
+          {theme === 'dark' ? (
+            <>
+              <Sun className="h-3.5 w-3.5 text-[var(--admin-warning-text)]" />
+              <span>Mode Terang</span>
+            </>
+          ) : (
+            <>
+              <Moon className="h-3.5 w-3.5 text-[var(--admin-text-secondary)]" />
+              <span>Mode Gelap</span>
+            </>
+          )}
+        </button>
+      </div>
 
       {/* Login Card */}
-      <div className="relative w-full max-w-md rounded-2xl border border-white/10 bg-white/5 p-8 shadow-card backdrop-blur-xl">
-        {/* Logo */}
-        <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-4 grid h-16 w-16 place-items-center rounded-2xl gradient-aqua shadow-glow">
-            <Fish className="h-8 w-8 text-white" strokeWidth={2.5} />
+      <div className="admin-card w-full max-w-md p-7 sm:p-8 shadow-sm">
+        {/* Brand */}
+        <div className="mb-7 flex flex-col items-center text-center">
+          <div className="mb-3.5 grid h-12 w-12 place-items-center rounded-xl bg-[var(--admin-accent)] text-white">
+            <Fish className="h-6 w-6" strokeWidth={2.4} />
           </div>
-          <h1 className="text-xl font-semibold tracking-tight text-white">
-            Aplesi Admin
+          <h1 className="text-xl font-bold tracking-tight text-[var(--admin-text)]">
+            APLESI Admin
           </h1>
-          <p className="mt-1 text-sm text-white/60">
-            Masuk ke panel admin Aplesi
+          <p className="mt-1 text-sm text-[var(--admin-text-secondary)]">
+            Masuk untuk mengelola konten &amp; pengaturan aplesi.my.id
           </p>
         </div>
 
-        <form onSubmit={handleLogin} className="space-y-5">
-          {/* Email Field */}
+        {/* Input kredensial dengan event handler langsung */}
+        <div className="space-y-4">
           <div>
-            <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-white/70">
-              Email
+            <label
+              htmlFor="admin-login-email"
+              className="mb-1.5 block text-xs font-semibold text-[var(--admin-text-secondary)]"
+            >
+              Email Admin
             </label>
-            <div className="group relative flex items-center rounded-xl border border-white/15 bg-white/5 transition-all focus-within:border-aqua-glow/60 focus-within:bg-white/10">
-              <div className="pointer-events-none flex items-center pl-4 text-white/40">
-                <Mail className="h-4 w-4" />
-              </div>
+            <div className="relative">
+              <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--admin-text-muted)]" />
               <input
+                id="admin-login-email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                onKeyDown={handleKeyDown}
                 placeholder="admin@aplesi.my.id"
-                className="h-12 flex-1 bg-transparent px-3 text-sm text-white placeholder:text-white/30 focus:outline-none"
-                required
                 autoComplete="email"
+                disabled={loading}
+                className="admin-input w-full pl-9 text-sm"
               />
             </div>
           </div>
 
-          {/* Password Field */}
           <div>
-            <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-white/70">
+            <label
+              htmlFor="admin-login-password"
+              className="mb-1.5 block text-xs font-semibold text-[var(--admin-text-secondary)]"
+            >
               Password
             </label>
-            <div className="group relative flex items-center rounded-xl border border-white/15 bg-white/5 transition-all focus-within:border-aqua-glow/60 focus-within:bg-white/10">
-              <div className="pointer-events-none flex items-center pl-4 text-white/40">
-                <Lock className="h-4 w-4" />
-              </div>
+            <div className="relative">
+              <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--admin-text-muted)]" />
               <input
+                id="admin-login-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="h-12 flex-1 bg-transparent px-3 text-sm text-white placeholder:text-white/30 focus:outline-none"
-                required
+                onKeyDown={handleKeyDown}
+                placeholder="••••••••••••"
                 autoComplete="current-password"
+                disabled={loading}
+                className="admin-input w-full pl-9 text-sm"
               />
             </div>
           </div>
 
-          {/* Error Message */}
           {error && (
-            <div className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-              {error}
+            <div className="flex items-start gap-2 rounded-lg border border-[var(--admin-danger)] bg-[var(--admin-danger-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--admin-danger)]">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
             </div>
           )}
 
-          {/* Submit Button */}
           <button
-            type="submit"
+            type="button"
+            onClick={() => void handleLogin()}
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-xl gradient-aqua py-3.5 text-sm font-bold text-white shadow-glow transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="admin-btn-primary w-full py-2.5 text-sm font-semibold"
           >
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Memverifikasi...
+                <span>Memverifikasi...</span>
               </>
             ) : (
-              'Masuk ke Admin Panel'
+              <span>Masuk ke Panel Admin</span>
             )}
           </button>
-        </form>
+        </div>
 
-        <p className="mt-8 text-center text-xs text-white/30">
-          Aplesi Enterprise · Panel Admin
+        <p className="mt-7 text-center text-xs text-[var(--admin-text-muted)]">
+          APLESI Enterprise · Panel Redaksi &amp; Sistem
         </p>
       </div>
     </div>

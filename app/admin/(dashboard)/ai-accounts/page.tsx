@@ -70,10 +70,10 @@ function formatCooldownRemaining(cooldownUntilMs: number | null, nowMs: number):
 }
 
 function getQuotaBarColor(percent: number | null): string {
-  if (percent === null) return 'bg-white/25'
-  if (percent >= 50) return 'bg-[#34d399]'
-  if (percent >= 20) return 'bg-[#fbbf24]'
-  return 'bg-red-400'
+  if (percent === null) return 'bg-[var(--admin-border-strong)]'
+  if (percent >= 50) return 'bg-emerald-500'
+  if (percent >= 20) return 'bg-amber-500'
+  return 'bg-red-500'
 }
 
 export default function AiAccountsPage() {
@@ -190,7 +190,6 @@ export default function AiAccountsPage() {
     [loadAccounts]
   )
 
-  // Tangkap callback popup otomatis saat Admin berjalan di localhost
   useEffect(() => {
     if (!oauthModalOpen) return
 
@@ -473,30 +472,30 @@ export default function AiAccountsPage() {
   ).length
 
   return (
-    <div className="space-y-6 text-white">
+    <div className="w-full space-y-6">
       {/* Header & Aksi Utama */}
-      <div className="rounded-2xl border border-white/20 bg-[#0b192c]/95 p-5 md:p-6 shadow-xl flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+      <div className="admin-card p-5 md:p-6 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-aqua-glow">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--admin-accent-text)]">
             <Sparkles className="h-4 w-4 shrink-0" />
             Cloudflare Edge Pool 24/7 (Mandiri)
           </div>
-          <h1 className="font-display text-2xl md:text-3xl font-bold text-white mt-1.5">
+          <h1 className="text-xl font-semibold tracking-tight text-[var(--admin-text)] mt-1">
             Manajemen Akun Google AI Router
           </h1>
-          <p className="text-sm text-gray-200 mt-1.5 leading-relaxed">
+          <p className="text-sm text-[var(--admin-text-secondary)] mt-1 leading-relaxed">
             Tambah, hapus, nonaktifkan, atau cek kuota akun Google Antigravity langsung dari panel
             tanpa bergantung pada 9Router lokal.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 xl:justify-end shrink-0">
+        <div className="flex flex-wrap items-center gap-2 xl:justify-end shrink-0">
           <button
             type="button"
             onClick={() => void openOAuthModal()}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#38bdf8] px-4 py-2.5 text-sm font-bold text-[#04101f] shadow-lg hover:bg-[#7dd3fc] transition"
+            className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm"
           >
-            <Plus className="h-4 w-4 stroke-[2.5]" />
+            <Plus className="h-4 w-4" />
             Hubungkan Akun Google
           </button>
 
@@ -504,9 +503,14 @@ export default function AiAccountsPage() {
             type="button"
             onClick={() => void handleCheckQuota()}
             disabled={checkingAllQuota || accounts.length === 0}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#38bdf8]/70 bg-[#0e2a47] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#163d66] disabled:opacity-45 transition"
+            className="admin-btn-secondary inline-flex items-center gap-2 px-3.5 py-2 text-sm disabled:opacity-45"
           >
-            <Activity className={cn('h-4 w-4 text-aqua-glow', checkingAllQuota && 'animate-spin')} />
+            <Activity
+              className={cn(
+                'h-4 w-4 text-[var(--admin-accent)]',
+                checkingAllQuota && 'animate-spin'
+              )}
+            />
             {checkingAllQuota ? 'Mengecek Kuota...' : 'Cek Semua Kuota'}
           </button>
 
@@ -515,7 +519,7 @@ export default function AiAccountsPage() {
             onClick={() => void handleSyncFromEnv('merge')}
             disabled={syncingEnv}
             title="Gabungkan akun dari secret ANTIGRAVITY_ACCOUNTS tanpa menimpa akun OAuth baru"
-            className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-[#122640] px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-[#1b3659] disabled:opacity-45 transition"
+            className="admin-btn-secondary inline-flex items-center gap-2 px-3.5 py-2 text-sm disabled:opacity-45"
           >
             <RefreshCw className={cn('h-4 w-4', syncingEnv && 'animate-spin')} />
             Sync Env (Merge)
@@ -523,7 +527,7 @@ export default function AiAccountsPage() {
 
           <Link
             href="/admin/settings"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-[#122640] px-3.5 py-2.5 text-sm font-semibold text-gray-100 hover:bg-[#1b3659] hover:text-white transition"
+            className="admin-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-sm"
           >
             Pengaturan Router
           </Link>
@@ -534,25 +538,27 @@ export default function AiAccountsPage() {
       {notice && (
         <div
           className={cn(
-            'rounded-xl border px-4 py-3.5 text-sm font-medium flex items-start justify-between gap-3 shadow-md',
+            'rounded-xl border px-4 py-3.5 text-sm font-medium flex items-start justify-between gap-3',
             notice.type === 'success' &&
-              'border-[#34d399]/70 bg-[#064e3b] text-[#ecfdf5]',
-            notice.type === 'error' && 'border-red-400/70 bg-red-950 text-red-100',
-            notice.type === 'info' && 'border-[#38bdf8]/70 bg-[#0c2742] text-white'
+              'border-[var(--admin-accent)]/30 bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)]',
+            notice.type === 'error' &&
+              'border-[var(--admin-danger)]/30 bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]',
+            notice.type === 'info' &&
+              'border-[var(--admin-border)] bg-[var(--admin-info-soft)] text-[var(--admin-info-text)]'
           )}
         >
           <div className="flex items-start gap-2.5">
             {notice.type === 'error' ? (
-              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-red-300" />
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
             ) : (
-              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-[#34d399]" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
             )}
             <span>{notice.message}</span>
           </div>
           <button
             type="button"
             onClick={() => setNotice(null)}
-            className="text-white/80 hover:text-white shrink-0"
+            className="opacity-70 hover:opacity-100 shrink-0"
             aria-label="Tutup notifikasi"
           >
             <X className="h-4 w-4" />
@@ -562,83 +568,89 @@ export default function AiAccountsPage() {
 
       {/* Ringkasan Status Edge & Pool */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-white/20 bg-[#0b192c]/95 p-4 shadow-md">
-          <div className="text-xs font-bold uppercase tracking-wide text-aqua-glow">
+        <div className="admin-card p-4">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-muted)]">
             Status Cloudflare Worker
           </div>
-          <div className="mt-2 flex items-center justify-between">
-            <span className="text-lg font-bold text-white">
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <span className="text-lg font-bold text-[var(--admin-text)]">
               {health?.status === 'online' ? 'Online 24/7' : loading ? 'Memuat...' : 'Perlu Cek'}
             </span>
             <span
               className={cn(
-                'rounded-full border px-2.5 py-0.5 text-xs font-semibold',
+                'rounded-full px-2.5 py-0.5 text-xs font-semibold',
                 health?.status === 'online'
-                  ? 'border-[#34d399]/60 bg-[#064e3b] text-[#d1fae5]'
-                  : 'border-[#fbbf24]/60 bg-[#452708] text-[#fef3c7]'
+                  ? 'bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)]'
+                  : 'bg-[var(--admin-warning-soft)] text-[var(--admin-warning-text)]'
               )}
             >
               {health?.version ? `v${health.version}` : 'Edge'}
             </span>
           </div>
-          <div className="mt-2 text-xs text-gray-200">
+          <div className="mt-2 text-xs text-[var(--admin-text-secondary)]">
             Sumber data:{' '}
-            <span className="text-white font-semibold">
+            <span className="text-[var(--admin-text)] font-medium">
               {storageSource === 'kv' ? 'Cloudflare KV (Terenkripsi)' : 'Env Secret Fallback'}
             </span>
           </div>
         </div>
 
-        <div className="rounded-xl border border-white/20 bg-[#0b192c]/95 p-4 shadow-md">
-          <div className="text-xs font-bold uppercase tracking-wide text-aqua-glow">
+        <div className="admin-card p-4">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-muted)]">
             Pool Akun Aktif
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-[#38bdf8]">{activeAccounts}</span>
-            <span className="text-sm text-gray-200 font-medium">
+            <span className="text-2xl font-bold text-[var(--admin-accent-text)]">
+              {activeAccounts}
+            </span>
+            <span className="text-sm text-[var(--admin-text-secondary)] font-medium">
               / {totalAccounts} akun terdaftar
             </span>
           </div>
-          <div className="mt-2 text-xs text-gray-200">
+          <div className="mt-2 text-xs text-[var(--admin-text-muted)]">
             Rotasi round-robin otomatis + auto-skip cooldown 429
           </div>
         </div>
 
-        <div className="rounded-xl border border-white/20 bg-[#0b192c]/95 p-4 shadow-md">
-          <div className="text-xs font-bold uppercase tracking-wide text-aqua-glow">
+        <div className="admin-card p-4">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-muted)]">
             Keamanan &amp; OAuth
           </div>
-          <div className="mt-2 flex items-center gap-2 text-sm font-bold text-white">
+          <div className="mt-2 flex items-center gap-2 text-sm font-semibold text-[var(--admin-text)]">
             <ShieldCheck
               className={cn(
                 'h-4 w-4 shrink-0',
-                health?.encryptionConfigured ? 'text-[#34d399]' : 'text-[#fbbf24]'
+                health?.encryptionConfigured
+                  ? 'text-[var(--admin-accent-text)]'
+                  : 'text-[var(--admin-warning-text)]'
               )}
             />
             {health?.encryptionConfigured ? 'AES-256-GCM Aktif' : 'Kunci Enkripsi Fallback'}
           </div>
-          <div className="mt-2 text-xs text-gray-200 flex items-center gap-1.5">
-            <KeyRound className="h-3.5 w-3.5 text-aqua-glow shrink-0" />
+          <div className="mt-2 text-xs text-[var(--admin-text-secondary)] flex items-center gap-1.5">
+            <KeyRound className="h-3.5 w-3.5 text-[var(--admin-accent)] shrink-0" />
             {health?.oauthConfigured
               ? 'Client ID Google OAuth siap'
               : 'Cek secret ANTIGRAVITY_CLIENT_ID'}
           </div>
         </div>
 
-        <div className="rounded-xl border border-white/20 bg-[#0b192c]/95 p-4 shadow-md">
-          <div className="text-xs font-bold uppercase tracking-wide text-aqua-glow">
+        <div className="admin-card p-4">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-muted)]">
             Kesehatan Token &amp; Kuota
           </div>
-          <div className="mt-2 text-lg font-bold text-white">
+          <div className="mt-2 text-lg font-bold">
             {revokedAccountsCount > 0 ? (
-              <span className="text-red-300">{revokedAccountsCount} Perlu Re-login</span>
+              <span className="text-[var(--admin-danger)]">
+                {revokedAccountsCount} Perlu Re-login
+              </span>
             ) : lastQuotaCheckedAt ? (
-              <span className="text-[#6ee7b7]">Semua Terverifikasi</span>
+              <span className="text-[var(--admin-accent-text)]">Semua Terverifikasi</span>
             ) : (
-              <span className="text-white">Belum Dicek</span>
+              <span className="text-[var(--admin-text)]">Belum Dicek</span>
             )}
           </div>
-          <div className="mt-2 text-xs text-gray-200">
+          <div className="mt-2 text-xs text-[var(--admin-text-muted)]">
             {lastQuotaCheckedAt
               ? `Terakhir dicek: ${formatDateTimeId(lastQuotaCheckedAt)}`
               : 'Klik "Cek Semua Kuota" untuk menarik data Google'}
@@ -648,18 +660,18 @@ export default function AiAccountsPage() {
 
       {/* Daftar Akun */}
       {loading ? (
-        <div className="rounded-xl border border-white/20 bg-[#0b192c]/95 p-8 text-center text-sm font-medium text-gray-100">
+        <div className="admin-card p-8 text-center text-sm text-[var(--admin-text-secondary)]">
           Memuat daftar akun Google AI Router dari Cloudflare Worker...
         </div>
       ) : accounts.length === 0 ? (
-        <div className="rounded-xl border border-white/20 bg-[#0b192c]/95 p-8 text-center space-y-3">
-          <p className="text-base font-bold text-white">
+        <div className="admin-card p-8 text-center space-y-2">
+          <p className="text-base font-semibold text-[var(--admin-text)]">
             Belum ada akun Google Antigravity di pool Worker
           </p>
-          <p className="text-sm text-gray-200 max-w-lg mx-auto">
+          <p className="text-sm text-[var(--admin-text-secondary)] max-w-lg mx-auto">
             Klik &ldquo;Hubungkan Akun Google&rdquo; untuk login OAuth atau klik &ldquo;Sync Env
             (Merge)&rdquo; jika secret{' '}
-            <code className="rounded bg-[#14253d] px-1.5 py-0.5 text-aqua-glow">
+            <code className="rounded border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-1.5 py-0.5 font-mono text-xs text-[var(--admin-text)]">
               ANTIGRAVITY_ACCOUNTS
             </code>{' '}
             sudah terpasang di Cloudflare.
@@ -679,64 +691,66 @@ export default function AiAccountsPage() {
               <div
                 key={account.email}
                 className={cn(
-                  'rounded-xl border p-4 md:p-5 shadow-md transition',
-                  isRevoked
-                    ? 'border-red-400/80 bg-[#2a0f18]'
-                    : account.isActive
-                      ? 'border-white/20 bg-[#0b192c]/95'
-                      : 'border-white/15 bg-[#07101c]/95'
+                  'admin-card p-4 md:p-5 transition-opacity',
+                  isRevoked && 'border-[var(--admin-danger)]/50',
+                  !account.isActive && !isRevoked && 'opacity-70'
                 )}
               >
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   {/* Info Utama Akun */}
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="inline-flex items-center rounded-md border border-white/25 bg-[#14253d] px-2.5 py-0.5 text-xs font-mono font-bold text-white">
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] px-2 py-0.5 text-xs font-mono font-semibold text-[var(--admin-text)]">
                         #{account.priority}
                       </span>
-                      <h2 className="text-base font-bold text-white">{account.email}</h2>
+                      <h2 className="text-base font-semibold text-[var(--admin-text)] break-all">
+                        {account.email}
+                      </h2>
 
                       {isRevoked ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-red-400/80 bg-red-600/35 px-2.5 py-0.5 text-xs font-bold text-red-100">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--admin-danger-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--admin-danger)]">
                           <AlertTriangle className="h-3.5 w-3.5" />
                           Token Kedaluwarsa — Perlu Re-login
                         </span>
                       ) : !account.isActive ? (
-                        <span className="inline-flex items-center rounded-full border border-gray-400/50 bg-gray-700 px-2.5 py-0.5 text-xs font-semibold text-white">
+                        <span className="inline-flex items-center rounded-full bg-[var(--admin-surface-muted)] px-2.5 py-0.5 text-xs font-semibold text-[var(--admin-text-muted)]">
                           Nonaktif
                         </span>
                       ) : cooldownText ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[#fbbf24]/70 bg-[#452708] px-2.5 py-0.5 text-xs font-semibold text-[#fef3c7]">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--admin-warning-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--admin-warning-text)]">
                           <Clock className="h-3.5 w-3.5" />
                           Cooldown {cooldownText}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center rounded-full border border-[#34d399]/60 bg-[#064e3b] px-2.5 py-0.5 text-xs font-semibold text-[#d1fae5]">
+                        <span className="inline-flex items-center rounded-full bg-[var(--admin-accent-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--admin-accent-text)]">
                           Aktif
                         </span>
                       )}
 
                       {isQuotaError && quota?.errorMessage && (
-                        <span className="inline-flex items-center rounded-full border border-[#fbbf24]/70 bg-[#452708] px-2.5 py-0.5 text-xs font-semibold text-[#fef3c7]">
+                        <span className="inline-flex items-center rounded-full bg-[var(--admin-warning-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--admin-warning-text)]">
                           Error cek kuota
                         </span>
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-gray-200">
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[var(--admin-text-secondary)]">
                       <span>
                         Project ID:{' '}
-                        <code className="rounded bg-[#14253d] border border-white/15 px-2 py-0.5 text-aqua-glow font-mono font-semibold">
+                        <code className="rounded border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-1.5 py-0.5 text-[var(--admin-accent-text)] font-mono font-medium">
                           {account.projectId}
                         </code>
                       </span>
                       <span>
-                        Mask: <span className="text-white font-semibold">{account.maskedEmail}</span>
+                        Mask:{' '}
+                        <span className="text-[var(--admin-text)] font-medium">
+                          {account.maskedEmail}
+                        </span>
                       </span>
                       {account.updatedAt && (
                         <span>
                           Diperbarui:{' '}
-                          <span className="text-white font-semibold">
+                          <span className="text-[var(--admin-text)] font-medium">
                             {formatDateTimeId(account.updatedAt)}
                           </span>
                         </span>
@@ -744,19 +758,21 @@ export default function AiAccountsPage() {
                     </div>
 
                     {quota?.errorMessage && (
-                      <p className="text-xs font-medium text-red-200 mt-1">{quota.errorMessage}</p>
+                      <p className="text-xs font-medium text-[var(--admin-danger)] mt-1">
+                        {quota.errorMessage}
+                      </p>
                     )}
                   </div>
 
                   {/* Tombol Aksi Per Akun */}
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <div className="inline-flex items-center rounded-lg border border-white/25 bg-[#122640]">
+                    <div className="inline-flex items-center rounded-lg border border-[var(--admin-border-strong)] bg-[var(--admin-surface)]">
                       <button
                         type="button"
                         disabled={isMutating || account.priority <= 1}
                         onClick={() => void handleAdjustPriority(account, -1)}
                         title="Naikkan prioritas rotasi"
-                        className="p-1.5 text-white hover:bg-[#1b3659] rounded-l-lg disabled:opacity-35"
+                        className="p-1.5 text-[var(--admin-text-secondary)] hover:bg-[var(--admin-surface-hover)] hover:text-[var(--admin-text)] rounded-l-lg disabled:opacity-35"
                       >
                         <ArrowUp className="h-3.5 w-3.5" />
                       </button>
@@ -765,7 +781,7 @@ export default function AiAccountsPage() {
                         disabled={isMutating}
                         onClick={() => void handleAdjustPriority(account, 1)}
                         title="Turunkan prioritas rotasi"
-                        className="p-1.5 text-white hover:bg-[#1b3659] rounded-r-lg border-l border-white/25 disabled:opacity-35"
+                        className="p-1.5 text-[var(--admin-text-secondary)] hover:bg-[var(--admin-surface-hover)] hover:text-[var(--admin-text)] rounded-r-lg border-l border-[var(--admin-border)] disabled:opacity-35"
                       >
                         <ArrowDown className="h-3.5 w-3.5" />
                       </button>
@@ -775,9 +791,14 @@ export default function AiAccountsPage() {
                       type="button"
                       disabled={isCheckingQuota || checkingAllQuota}
                       onClick={() => void handleCheckQuota(account.email)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-[#122640] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1b3659] disabled:opacity-45 transition"
+                      className="admin-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold disabled:opacity-45"
                     >
-                      <Activity className={cn('h-3.5 w-3.5 text-aqua-glow', isCheckingQuota && 'animate-spin')} />
+                      <Activity
+                        className={cn(
+                          'h-3.5 w-3.5 text-[var(--admin-accent)]',
+                          isCheckingQuota && 'animate-spin'
+                        )}
+                      />
                       Cek Kuota
                     </button>
 
@@ -785,10 +806,10 @@ export default function AiAccountsPage() {
                       type="button"
                       onClick={() => void openOAuthModal(account.email)}
                       className={cn(
-                        'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition',
+                        'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors',
                         isRevoked
-                          ? 'border-red-400/80 bg-red-600 text-white hover:bg-red-500'
-                          : 'border-[#38bdf8]/70 bg-[#0e2e4d] text-[#e0f2fe] hover:bg-[#16426e]'
+                          ? 'admin-btn-danger'
+                          : 'border-[var(--admin-border-strong)] bg-[var(--admin-info-soft)] text-[var(--admin-info-text)] hover:opacity-85'
                       )}
                     >
                       <Link2 className="h-3.5 w-3.5" />
@@ -800,10 +821,10 @@ export default function AiAccountsPage() {
                       disabled={isMutating}
                       onClick={() => void handleToggleAccount(account)}
                       className={cn(
-                        'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-45',
+                        'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-45',
                         account.isActive
-                          ? 'border-[#fbbf24]/60 bg-[#452708] text-[#fef3c7] hover:bg-[#61370b]'
-                          : 'border-[#34d399]/60 bg-[#064e3b] text-[#d1fae5] hover:bg-[#065f46]'
+                          ? 'border-amber-500/30 bg-[var(--admin-warning-soft)] text-[var(--admin-warning-text)] hover:opacity-85'
+                          : 'border-[var(--admin-accent)]/30 bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)] hover:opacity-85'
                       )}
                     >
                       <Power className="h-3.5 w-3.5" />
@@ -816,14 +837,14 @@ export default function AiAccountsPage() {
                           type="button"
                           disabled={isMutating}
                           onClick={() => void handleDeleteAccount(account.email)}
-                          className="rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-red-500 disabled:opacity-45"
+                          className="admin-btn-danger px-2.5 py-1.5 text-xs font-semibold disabled:opacity-45"
                         >
                           Ya, Hapus
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteEmail(null)}
-                          className="rounded-lg border border-white/25 bg-[#122640] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1b3659]"
+                          className="admin-btn-secondary px-2.5 py-1.5 text-xs"
                         >
                           Batal
                         </button>
@@ -833,7 +854,7 @@ export default function AiAccountsPage() {
                         type="button"
                         onClick={() => setConfirmDeleteEmail(account.email)}
                         title="Hapus akun dari pool"
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-400/60 bg-red-950 px-2.5 py-1.5 text-xs font-semibold text-red-100 hover:bg-red-900 transition"
+                        className="admin-btn-danger inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         Hapus
@@ -844,26 +865,23 @@ export default function AiAccountsPage() {
 
                 {/* Progress Bar Kuota Per Model */}
                 {quota && quota.models.length > 0 && (
-                  <div className="mt-4 pt-3 border-t border-white/15 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  <div className="mt-4 pt-3.5 border-t border-[var(--admin-border)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                     {quota.models.map((model) => (
-                      <div
-                        key={model.modelId}
-                        className="rounded-lg border border-white/20 bg-[#07111f] p-3 space-y-2"
-                      >
+                      <div key={model.modelId} className="admin-card-muted p-3 space-y-2">
                         <div className="flex items-center justify-between gap-2 text-xs">
                           <span
-                            className="font-semibold text-gray-100 truncate"
+                            className="font-medium text-[var(--admin-text-secondary)] truncate"
                             title={model.modelId}
                           >
                             {MODEL_LABELS[model.modelId] ?? model.modelId}
                           </span>
-                          <span className="font-mono font-bold text-white shrink-0">
+                          <span className="font-mono font-semibold text-[var(--admin-text)] shrink-0">
                             {model.remainingPercent !== null
                               ? `${model.remainingPercent}%`
                               : 'N/A'}
                           </span>
                         </div>
-                        <div className="h-2 w-full rounded-full bg-white/15 overflow-hidden">
+                        <div className="h-2 w-full rounded-full bg-[var(--admin-border)] overflow-hidden">
                           <div
                             className={cn(
                               'h-full rounded-full transition-all',
@@ -873,7 +891,7 @@ export default function AiAccountsPage() {
                           />
                         </div>
                         {model.resetTime && (
-                          <div className="text-xs text-gray-300 truncate">
+                          <div className="text-xs text-[var(--admin-text-muted)] truncate">
                             Reset: {formatDateTimeId(model.resetTime)}
                           </div>
                         )}
@@ -888,12 +906,12 @@ export default function AiAccountsPage() {
       )}
 
       {/* Aksi Lanjutan: Reset ke Env Secret */}
-      <div className="rounded-xl border border-white/20 bg-[#0b192c]/95 p-4 shadow-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="text-xs text-gray-200 leading-relaxed">
-          <span className="font-bold text-white">Catatan Sinkronisasi:</span>{' '}
+      <div className="admin-card p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="text-xs text-[var(--admin-text-secondary)] leading-relaxed">
+          <span className="font-semibold text-[var(--admin-text)]">Catatan Sinkronisasi:</span>{' '}
           &ldquo;Sync Env (Merge)&rdquo; menjaga akun baru hasil OAuth di KV. Gunakan Reset hanya
           bila ingin menyamakan seluruh daftar dengan secret Cloudflare{' '}
-          <code className="rounded bg-[#14253d] border border-white/15 px-1.5 py-0.5 text-aqua-glow font-mono">
+          <code className="rounded border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-1.5 py-0.5 text-[var(--admin-accent-text)] font-mono">
             ANTIGRAVITY_ACCOUNTS
           </code>
           .
@@ -902,7 +920,7 @@ export default function AiAccountsPage() {
           type="button"
           disabled={syncingEnv}
           onClick={() => void handleSyncFromEnv('reset')}
-          className="shrink-0 rounded-lg border border-[#fbbf24]/60 bg-[#452708] px-3.5 py-2 text-xs font-semibold text-[#fef3c7] hover:bg-[#61370b] disabled:opacity-45 transition"
+          className="shrink-0 rounded-lg border border-amber-500/35 bg-[var(--admin-warning-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--admin-warning-text)] hover:opacity-85 disabled:opacity-45 transition-opacity"
         >
           Reset Pool ke Env Secret
         </button>
@@ -910,16 +928,16 @@ export default function AiAccountsPage() {
 
       {/* Modal Tambah / Re-login Akun Google OAuth */}
       {oauthModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-xl rounded-2xl border border-white/25 bg-[#0b192c] p-6 shadow-2xl space-y-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="admin-card w-full max-w-xl p-6 shadow-2xl space-y-5">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-lg font-bold text-white">
+                <h2 className="text-lg font-semibold text-[var(--admin-text)]">
                   {oauthTargetLabel
                     ? `Re-login Akun ${oauthTargetLabel}`
                     : 'Hubungkan Akun Google Baru'}
                 </h2>
-                <p className="text-xs text-gray-200 mt-1 leading-relaxed">
+                <p className="text-xs text-[var(--admin-text-secondary)] mt-1 leading-relaxed">
                   Login via Google OAuth Antigravity, ambil project Cloud Code otomatis, lalu
                   simpan refresh token terenkripsi AES-256-GCM ke Cloudflare KV.
                 </p>
@@ -930,31 +948,32 @@ export default function AiAccountsPage() {
                   setOauthModalOpen(false)
                   setOauthSession(null)
                 }}
-                className="rounded-lg p-1.5 text-gray-200 hover:bg-[#14253d] hover:text-white"
+                className="rounded-lg p-1.5 text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-hover)] hover:text-[var(--admin-text)]"
+                aria-label="Tutup modal"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {oauthLoading ? (
-              <div className="py-8 text-center text-sm text-gray-100">
+              <div className="py-8 text-center text-sm text-[var(--admin-text-secondary)]">
                 Menyiapkan sesi &amp; link OAuth Google dari Cloudflare Worker...
               </div>
             ) : oauthSession ? (
               <div className="space-y-4">
-                <div className="rounded-xl border border-[#38bdf8]/60 bg-[#07111f] p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-aqua-glow">
+                <div className="admin-card-muted p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[var(--admin-accent-text)]">
                       Langkah 1 — Login di Akun Google
                     </span>
-                    <span className="rounded-full border border-white/25 bg-[#14253d] px-2.5 py-0.5 text-xs font-semibold text-white">
+                    <span className="rounded-full border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--admin-text-secondary)]">
                       {oauthSession.mode === 'auto_popup'
                         ? 'Mode Otomatis (Localhost)'
                         : 'Mode Produksi (Salin Callback)'}
                     </span>
                   </div>
 
-                  <p className="text-xs text-gray-200 leading-relaxed">
+                  <p className="text-xs text-[var(--admin-text-secondary)] leading-relaxed">
                     {oauthSession.mode === 'auto_popup'
                       ? 'Klik tombol di bawah untuk membuka popup login Google. Setelah Anda klik Allow/Izinkan, jendela akan mengirim kode ke panel ini dan tertutup otomatis.'
                       : 'Klik tombol di bawah untuk login Google di tab baru. Setelah selesai, browser akan mengarah ke http://localhost:8080/callback?code=... (tampilan "This site can\'t be reached" adalah NORMAL). Salin seluruh URL di address bar lalu tempelkan pada Langkah 2.'}
@@ -964,7 +983,7 @@ export default function AiAccountsPage() {
                     <button
                       type="button"
                       onClick={handleOpenGooglePopup}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#38bdf8] px-4 py-2 text-sm font-bold text-[#04101f] shadow-lg hover:bg-[#7dd3fc] transition"
+                      className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm"
                     >
                       <ExternalLink className="h-4 w-4" />
                       Buka Halaman Login Google
@@ -973,35 +992,42 @@ export default function AiAccountsPage() {
                       href={oauthSession.authUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-[#122640] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1b3659] transition"
+                      className="admin-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
                     >
                       Buka di Tab Baru
                     </a>
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-white/20 bg-[#07111f] p-4 space-y-3">
-                  <div className="text-xs font-bold uppercase tracking-wider text-white">
+                <div className="admin-card-muted p-4 space-y-3">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-[var(--admin-text)]">
                     Langkah 2 — Tempel URL Callback atau Authorization Code
                   </div>
-                  <p className="text-xs text-gray-200 leading-relaxed">
-                    Mendukung URL lengkap (<code className="text-aqua-glow">http://localhost:8080/callback?...</code>), query
-                    string (<code className="text-aqua-glow">?code=...&amp;state=...</code>), maupun kode mentah (
-                    <code className="text-aqua-glow">4/0A...</code>). Jika popup otomatis di localhost berhasil, bagian ini
-                    tidak perlu diisi.
+                  <p className="text-xs text-[var(--admin-text-secondary)] leading-relaxed">
+                    Mendukung URL lengkap (
+                    <code className="font-mono text-[var(--admin-accent-text)]">
+                      http://localhost:8080/callback?...
+                    </code>
+                    ), query string (
+                    <code className="font-mono text-[var(--admin-accent-text)]">
+                      ?code=...&amp;state=...
+                    </code>
+                    ), maupun kode mentah (
+                    <code className="font-mono text-[var(--admin-accent-text)]">4/0A...</code>).
+                    Jika popup otomatis di localhost berhasil, bagian ini tidak perlu diisi.
                   </p>
                   <textarea
                     rows={3}
                     value={callbackInput}
                     onChange={(e) => setCallbackInput(e.target.value)}
                     placeholder="Tempel URL dari address bar browser setelah login Google (contoh: http://localhost:8080/callback?state=...&code=4/0A...)"
-                    className="w-full rounded-xl border border-white/30 bg-[#040b15] px-3 py-2.5 text-xs font-mono text-white placeholder:text-gray-400 focus:border-[#38bdf8] focus:outline-none"
+                    className="admin-input w-full text-xs font-mono"
                   />
                   <div className="flex items-center justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => void openOAuthModal(oauthTargetLabel ?? undefined)}
-                      className="rounded-xl border border-white/25 bg-[#122640] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1b3659] transition"
+                      className="admin-btn-secondary px-3.5 py-2 text-xs font-semibold"
                     >
                       Muat Ulang State
                     </button>
@@ -1014,7 +1040,7 @@ export default function AiAccountsPage() {
                           state: oauthSession.state,
                         })
                       }
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#34d399] px-4 py-2 text-xs font-bold text-[#04101f] hover:bg-[#6ee7b7] disabled:opacity-45 transition"
+                      className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs disabled:opacity-45"
                     >
                       {oauthExchanging ? 'Memproses Token...' : 'Simpan & Verifikasi Akun'}
                     </button>
@@ -1023,13 +1049,13 @@ export default function AiAccountsPage() {
               </div>
             ) : (
               <div className="py-4 text-center space-y-3">
-                <p className="text-sm font-medium text-red-200">
+                <p className="text-sm font-medium text-[var(--admin-danger)]">
                   Gagal memuat link otorisasi OAuth.
                 </p>
                 <button
                   type="button"
                   onClick={() => void openOAuthModal(oauthTargetLabel ?? undefined)}
-                  className="rounded-xl border border-white/25 bg-[#122640] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1b3659]"
+                  className="admin-btn-secondary px-4 py-2 text-xs font-semibold"
                 >
                   Coba Lagi
                 </button>

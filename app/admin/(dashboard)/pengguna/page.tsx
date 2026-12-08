@@ -1,7 +1,18 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Check, X, Info, Send, Trash2, Shield, UserPlus, ChevronDown, ChevronUp } from 'lucide-react'
+import {
+  Check,
+  X,
+  Info,
+  Send,
+  Trash2,
+  Shield,
+  UserPlus,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 type Role = 'super_admin' | 'admin' | 'editor'
 
@@ -19,24 +30,58 @@ interface User {
 const ROLE_CONFIG: Record<Role, { label: string; warna: string; izin: string[] }> = {
   super_admin: {
     label: 'Super Admin',
-    warna: 'bg-red-400/20 text-red-300 border-red-400/30',
-    izin: ['Generate artikel', 'Publish artikel', 'Hapus artikel', 'Kelola kategori', 'Kelola afiliasi', 'Lihat analytics', 'Kelola pengguna', 'Ubah pengaturan'],
+    warna: 'bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]',
+    izin: [
+      'Generate artikel',
+      'Publish artikel',
+      'Hapus artikel',
+      'Kelola kategori',
+      'Kelola afiliasi',
+      'Lihat analytics',
+      'Kelola pengguna',
+      'Ubah pengaturan',
+    ],
   },
   admin: {
     label: 'Admin',
-    warna: 'bg-purple-400/20 text-purple-300 border-purple-400/30',
-    izin: ['Generate artikel', 'Publish artikel', 'Hapus artikel', 'Kelola kategori', 'Kelola afiliasi', 'Lihat analytics'],
+    warna: 'bg-[var(--admin-info-soft)] text-[var(--admin-info-text)]',
+    izin: [
+      'Generate artikel',
+      'Publish artikel',
+      'Hapus artikel',
+      'Kelola kategori',
+      'Kelola afiliasi',
+      'Lihat analytics',
+    ],
   },
   editor: {
     label: 'Editor',
-    warna: 'bg-aqua-glow/20 text-aqua-glow border-aqua-glow/30',
+    warna: 'bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)]',
     izin: ['Generate artikel', 'Publish artikel (perlu review)', 'Kelola kategori'],
   },
 }
 
 const USER_DEFAULT: User[] = [
-  { id: '1', nama: 'Super Admin', email: 'admin@aplesi.my.id', role: 'super_admin', aktif: true, createdAt: '2024-01-01', lastLogin: '2024-06-26', jumlahArtikel: 48 },
-  { id: '2', nama: 'Budi Santoso', email: 'budi@aplesi.my.id', role: 'editor', aktif: true, createdAt: '2024-03-15', lastLogin: '2024-06-25', jumlahArtikel: 12 },
+  {
+    id: '1',
+    nama: 'Super Admin',
+    email: 'admin@aplesi.my.id',
+    role: 'super_admin',
+    aktif: true,
+    createdAt: '2024-01-01',
+    lastLogin: '2024-06-26',
+    jumlahArtikel: 48,
+  },
+  {
+    id: '2',
+    nama: 'Budi Santoso',
+    email: 'budi@aplesi.my.id',
+    role: 'editor',
+    aktif: true,
+    createdAt: '2024-03-15',
+    lastLogin: '2024-06-25',
+    jumlahArtikel: 12,
+  },
 ]
 
 export default function PenggunaPage() {
@@ -49,7 +94,7 @@ export default function PenggunaPage() {
   useEffect(() => {
     fetch('/api/pengguna')
       .then((res) => res.json())
-      .then((data) => {
+      .then((data: { success?: boolean; data?: User[] }) => {
         if (data.success && data.data && data.data.length > 0) {
           setUsers(data.data)
         }
@@ -81,85 +126,121 @@ export default function PenggunaPage() {
       createdAt: new Date().toISOString().split('T')[0],
       jumlahArtikel: 0,
     }
-    simpan([...users, baru])
+    void simpan([...users, baru])
     setForm({ nama: '', email: '', role: 'editor', password: '' })
     setModeTambah(false)
   }
 
   function ubahRole(id: string, role: Role) {
-    simpan(users.map(u => u.id === id ? { ...u, role } : u))
+    void simpan(users.map((u) => (u.id === id ? { ...u, role } : u)))
   }
 
   function toggleAktif(id: string) {
-    simpan(users.map(u => u.id === id ? { ...u, aktif: !u.aktif } : u))
+    void simpan(users.map((u) => (u.id === id ? { ...u, aktif: !u.aktif } : u)))
   }
 
   function hapus(id: string) {
-    simpan(users.filter(u => u.id !== id))
+    void simpan(users.filter((u) => u.id !== id))
     setKonfirmasiHapus(null)
   }
 
   return (
     <div className="w-full space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-white">Manajemen Pengguna</h1>
-        <p className="text-white/60 text-sm mt-1">Kelola akses editor dan admin (Super Admin only)</p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-[var(--admin-text)]">
+            Manajemen Pengguna
+          </h1>
+          <p className="text-sm text-[var(--admin-text-secondary)] mt-1">
+            Kelola akses editor dan admin (khusus Super Admin)
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setModeTambah(!modeTambah)}
+          className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm"
+        >
+          <UserPlus className="h-4 w-4" />
+          Undang Pengguna Baru
+        </button>
       </div>
 
       {/* Role Info */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {(Object.entries(ROLE_CONFIG) as [Role, typeof ROLE_CONFIG[Role]][]).map(([role, config]) => (
-          <button
-            key={role}
-            onClick={() => setRoleDetail(roleDetail === role ? null : role)}
-            className={`rounded-xl border bg-white/5 p-5 backdrop-blur-xl text-left hover:bg-white/10 transition-all ${
-              roleDetail === role ? 'border-aqua-glow/40 bg-aqua-glow/5' : 'border-white/10'
-            }`}
-          >
-            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold mb-2 ${config.warna}`}>
-              {config.label}
-            </span>
-            <p className="text-xs text-white/60">{config.izin.length} izin akses</p>
-            <p className="text-xs text-aqua-glow mt-1 flex items-center gap-1">
-              {roleDetail === role ? (
-                <>
-                  <ChevronUp className="h-3 w-3" />
-                  Sembunyikan
-                </>
-              ) : (
-                <>
-                  <ChevronDown className="h-3 w-3" />
-                  Lihat izin
-                </>
+        {(Object.entries(ROLE_CONFIG) as [Role, (typeof ROLE_CONFIG)[Role]][]).map(
+          ([role, config]) => (
+            <button
+              key={role}
+              type="button"
+              onClick={() => setRoleDetail(roleDetail === role ? null : role)}
+              className={cn(
+                'admin-card p-5 text-left transition-colors hover:bg-[var(--admin-surface-hover)]',
+                roleDetail === role && 'border-[var(--admin-accent)]'
               )}
-            </p>
-          </button>
-        ))}
+            >
+              <span
+                className={cn(
+                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold mb-2',
+                  config.warna
+                )}
+              >
+                {config.label}
+              </span>
+              <p className="text-xs text-[var(--admin-text-secondary)]">
+                {config.izin.length} izin akses
+              </p>
+              <p className="text-xs text-[var(--admin-accent-text)] font-medium mt-1.5 flex items-center gap-1">
+                {roleDetail === role ? (
+                  <>
+                    <ChevronUp className="h-3.5 w-3.5" />
+                    Sembunyikan
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="h-3.5 w-3.5" />
+                    Lihat izin
+                  </>
+                )}
+              </p>
+            </button>
+          )
+        )}
       </div>
 
       {/* Detail Izin */}
       {roleDetail && (
-        <div className="rounded-xl border border-white/10 bg-white/5 p-5 backdrop-blur-xl">
-          <h3 className="font-bold text-white mb-3 flex items-center gap-2">
-            Izin{' '}
-            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${ROLE_CONFIG[roleDetail].warna}`}>
+        <div className="admin-card p-5">
+          <h3 className="text-sm font-semibold text-[var(--admin-text)] mb-3 flex items-center gap-2">
+            Izin
+            <span
+              className={cn(
+                'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold',
+                ROLE_CONFIG[roleDetail].warna
+              )}
+            >
               {ROLE_CONFIG[roleDetail].label}
             </span>
           </h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-            {ROLE_CONFIG[roleDetail].izin.map(iz => (
-              <div key={iz} className="flex items-center gap-1.5 text-sm text-white/80">
-                <Check className="h-4 w-4 text-aqua-glow shrink-0" />
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+            {ROLE_CONFIG[roleDetail].izin.map((iz) => (
+              <div
+                key={iz}
+                className="flex items-center gap-1.5 text-sm text-[var(--admin-text)]"
+              >
+                <Check className="h-4 w-4 text-[var(--admin-accent-text)] shrink-0" />
                 {iz}
               </div>
             ))}
-            {/* Tampilkan yang tidak diizinkan */}
-            {Object.values(ROLE_CONFIG).flatMap(c => c.izin)
+            {Object.values(ROLE_CONFIG)
+              .flatMap((c) => c.izin)
               .filter((v, i, a) => a.indexOf(v) === i)
-              .filter(iz => !ROLE_CONFIG[roleDetail].izin.includes(iz))
-              .map(iz => (
-                <div key={iz} className="flex items-center gap-1.5 text-sm text-white/30">
-                  <X className="h-4 w-4 text-red-300/50 shrink-0" />
+              .filter((iz) => !ROLE_CONFIG[roleDetail].izin.includes(iz))
+              .map((iz) => (
+                <div
+                  key={iz}
+                  className="flex items-center gap-1.5 text-sm text-[var(--admin-text-muted)]"
+                >
+                  <X className="h-4 w-4 text-[var(--admin-danger)] opacity-60 shrink-0" />
                   {iz}
                 </div>
               ))}
@@ -167,82 +248,98 @@ export default function PenggunaPage() {
         </div>
       )}
 
-      {/* Tombol Tambah */}
-      <div className="flex justify-end">
-        <button
-          onClick={() => setModeTambah(!modeTambah)}
-          className="flex items-center gap-2 rounded-lg gradient-aqua px-4 py-2 text-sm font-bold text-white shadow-glow hover:opacity-90 transition-opacity"
-        >
-          <UserPlus className="h-4 w-4" />
-          Undang Pengguna Baru
-        </button>
-      </div>
-
-      {/* Form Tambah */}
+      {/* Panel Tambah */}
       {modeTambah && (
-        <div className="rounded-xl border-2 border-aqua-glow/30 bg-aqua-glow/5 p-5 backdrop-blur-xl space-y-4">
-          <h3 className="font-bold text-white flex items-center gap-2">
-            <UserPlus className="h-4 w-4" />
+        <div className="admin-card-muted p-5 space-y-4">
+          <h3 className="text-sm font-semibold text-[var(--admin-text)] flex items-center gap-2">
+            <UserPlus className="h-4 w-4 text-[var(--admin-accent)]" />
             Undang Pengguna Baru
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">Nama Lengkap *</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] mb-1.5">
+                Nama Lengkap *
+              </label>
               <input
                 value={form.nama}
-                onChange={e => setForm({ ...form, nama: e.target.value })}
+                onChange={(e) => setForm({ ...form, nama: e.target.value })}
                 placeholder="cth: Budi Santoso"
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                className="admin-input w-full text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">Email *</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] mb-1.5">
+                Email *
+              </label>
               <input
                 type="email"
                 value={form.email}
-                onChange={e => setForm({ ...form, email: e.target.value })}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
                 placeholder="budi@email.com"
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                className="admin-input w-full text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">Role</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] mb-1.5">
+                Role
+              </label>
               <select
                 value={form.role}
-                onChange={e => setForm({ ...form, role: e.target.value as Role })}
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                onChange={(e) => setForm({ ...form, role: e.target.value as Role })}
+                className="admin-input w-full text-sm"
               >
-                <option value="editor" className="bg-navy-deep text-white">Editor</option>
-                <option value="admin" className="bg-navy-deep text-white">Admin</option>
-                <option value="super_admin" className="bg-navy-deep text-white">Super Admin</option>
+                <option
+                  value="editor"
+                  className="bg-[var(--admin-surface)] text-[var(--admin-text)]"
+                >
+                  Editor
+                </option>
+                <option
+                  value="admin"
+                  className="bg-[var(--admin-surface)] text-[var(--admin-text)]"
+                >
+                  Admin
+                </option>
+                <option
+                  value="super_admin"
+                  className="bg-[var(--admin-surface)] text-[var(--admin-text)]"
+                >
+                  Super Admin
+                </option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">Password Sementara</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] mb-1.5">
+                Password Sementara
+              </label>
               <input
                 type="password"
                 value={form.password}
-                onChange={e => setForm({ ...form, password: e.target.value })}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
                 placeholder="Min. 8 karakter"
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                className="admin-input w-full text-sm"
               />
             </div>
           </div>
-          <div className="flex items-start gap-2 text-xs text-white/60">
-            <Info className="h-4 w-4 shrink-0 mt-0.5" />
-            <span>Pengguna akan menerima email undangan dan diminta mengganti password saat login pertama.</span>
+          <div className="flex items-start gap-2 text-xs text-[var(--admin-text-secondary)]">
+            <Info className="h-4 w-4 shrink-0 mt-0.5 text-[var(--admin-info-text)]" />
+            <span>
+              Pengguna akan menerima email undangan dan diminta mengganti password saat login pertama.
+            </span>
           </div>
           <div className="flex gap-2">
             <button
+              type="button"
               onClick={tambahUser}
-              className="flex items-center gap-1.5 rounded-lg gradient-aqua px-4 py-2 text-sm font-bold text-white shadow-glow hover:opacity-90 transition-opacity"
+              className="admin-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
             >
               <Send className="h-4 w-4" />
               Kirim Undangan
             </button>
             <button
+              type="button"
               onClick={() => setModeTambah(false)}
-              className="rounded-lg border border-white/20 bg-white/5 px-4 py-2 text-sm font-bold text-white/80 hover:bg-white/10 transition-all"
+              className="admin-btn-secondary px-4 py-2 text-sm"
             >
               Batal
             </button>
@@ -251,105 +348,154 @@ export default function PenggunaPage() {
       )}
 
       {/* Tabel Pengguna */}
-      <div className="rounded-xl border border-white/10 bg-white/5 backdrop-blur-xl overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-white/5 border-b border-white/10">
-            <tr>
-              <th className="text-left px-4 py-3 text-white/70 font-bold">Pengguna</th>
-              <th className="text-left px-4 py-3 text-white/70 font-bold hidden md:table-cell">Role</th>
-              <th className="text-left px-4 py-3 text-white/70 font-bold hidden md:table-cell">Login Terakhir</th>
-              <th className="text-right px-4 py-3 text-white/70 font-bold hidden md:table-cell">Artikel</th>
-              <th className="text-center px-4 py-3 text-white/70 font-bold">Status</th>
-              <th className="text-center px-4 py-3 text-white/70 font-bold">Aksi</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-white/10">
-            {users.map(user => (
-              <tr key={user.id} className={`hover:bg-white/5 transition-colors ${!user.aktif ? 'opacity-50' : ''}`}>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-aqua-glow to-accent flex items-center justify-center text-white text-sm font-bold flex-shrink-0 shadow-glow">
-                      {user.nama.charAt(0).toUpperCase()}
-                    </div>
-                    <div>
-                      <div className="font-semibold text-white">{user.nama}</div>
-                      <div className="text-xs text-white/40">{user.email}</div>
-                    </div>
-                  </div>
-                </td>
-                <td className="px-4 py-3 hidden md:table-cell">
-                  <select
-                    value={user.role}
-                    onChange={e => ubahRole(user.id, e.target.value as Role)}
-                    disabled={user.role === 'super_admin' && users.filter(u => u.role === 'super_admin').length <= 1}
-                    className={`text-xs px-2.5 py-1 rounded-full font-bold border-0 cursor-pointer ${ROLE_CONFIG[user.role].warna}`}
-                    style={{ backgroundColor: 'transparent' }}
-                  >
-                    <option value="editor" className="bg-navy-deep text-white">Editor</option>
-                    <option value="admin" className="bg-navy-deep text-white">Admin</option>
-                    <option value="super_admin" className="bg-navy-deep text-white">Super Admin</option>
-                  </select>
-                </td>
-                <td className="px-4 py-3 text-xs text-white/60 hidden md:table-cell">
-                  {user.lastLogin || '-'}
-                </td>
-                <td className="px-4 py-3 text-right text-sm font-bold text-white hidden md:table-cell">
-                  {user.jumlahArtikel}
-                </td>
-                <td className="px-4 py-3 text-center">
-                  <button
-                    onClick={() => toggleAktif(user.id)}
-                    disabled={user.role === 'super_admin'}
-                    className={`text-xs px-2.5 py-1 rounded-full font-bold disabled:opacity-30 transition-all ${
-                      user.aktif ? 'bg-aqua-glow/20 text-aqua-glow' : 'bg-white/10 text-white/50'
-                    }`}
-                  >
-                    {user.aktif ? 'Aktif' : 'Nonaktif'}
-                  </button>
-                </td>
-                <td className="px-4 py-3 text-center">
-                  {user.role !== 'super_admin' ? (
-                    konfirmasiHapus === user.id ? (
-                      <div className="flex gap-1 justify-center">
-                        <button
-                          onClick={() => hapus(user.id)}
-                          className="text-xs bg-red-500/20 hover:bg-red-500/30 text-red-300 px-2 py-1 rounded-lg font-bold transition-all"
-                        >
-                          Hapus?
-                        </button>
-                        <button
-                          onClick={() => setKonfirmasiHapus(null)}
-                          className="text-xs border border-white/20 bg-white/5 hover:bg-white/10 text-white/80 px-2 py-1 rounded-lg font-bold transition-all"
-                        >
-                          ×
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => setKonfirmasiHapus(user.id)}
-                        className="text-white/40 hover:text-red-300 px-2 py-1 rounded-lg transition-colors"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )
-                  ) : (
-                    <span className="text-xs text-white/20">—</span>
-                  )}
-                </td>
+      <div className="admin-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="admin-table w-full text-sm">
+            <thead>
+              <tr className="border-b border-[var(--admin-border)] bg-[var(--admin-surface-muted)]">
+                <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)]">
+                  Pengguna
+                </th>
+                <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] hidden md:table-cell">
+                  Role
+                </th>
+                <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] hidden md:table-cell">
+                  Login Terakhir
+                </th>
+                <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] hidden md:table-cell">
+                  Artikel
+                </th>
+                <th className="text-center px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)]">
+                  Status
+                </th>
+                <th className="text-center px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)]">
+                  Aksi
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-[var(--admin-border)]">
+              {users.map((user) => (
+                <tr
+                  key={user.id}
+                  className={cn(
+                    'hover:bg-[var(--admin-surface-hover)] transition-colors',
+                    !user.aktif && 'opacity-55'
+                  )}
+                >
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-[var(--admin-accent)] flex items-center justify-center text-white text-sm font-semibold shrink-0">
+                        {user.nama.charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-medium text-[var(--admin-text)]">{user.nama}</div>
+                        <div className="text-xs text-[var(--admin-text-muted)]">{user.email}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 hidden md:table-cell">
+                    <select
+                      value={user.role}
+                      onChange={(e) => ubahRole(user.id, e.target.value as Role)}
+                      disabled={
+                        user.role === 'super_admin' &&
+                        users.filter((u) => u.role === 'super_admin').length <= 1
+                      }
+                      className={cn(
+                        'text-xs px-2.5 py-1 rounded-full font-semibold border border-[var(--admin-border)] cursor-pointer disabled:opacity-70',
+                        ROLE_CONFIG[user.role].warna
+                      )}
+                    >
+                      <option
+                        value="editor"
+                        className="bg-[var(--admin-surface)] text-[var(--admin-text)]"
+                      >
+                        Editor
+                      </option>
+                      <option
+                        value="admin"
+                        className="bg-[var(--admin-surface)] text-[var(--admin-text)]"
+                      >
+                        Admin
+                      </option>
+                      <option
+                        value="super_admin"
+                        className="bg-[var(--admin-surface)] text-[var(--admin-text)]"
+                      >
+                        Super Admin
+                      </option>
+                    </select>
+                  </td>
+                  <td className="px-4 py-3 text-xs text-[var(--admin-text-secondary)] hidden md:table-cell">
+                    {user.lastLogin || '-'}
+                  </td>
+                  <td className="px-4 py-3 text-right text-sm font-semibold text-[var(--admin-text)] hidden md:table-cell">
+                    {user.jumlahArtikel}
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    <button
+                      type="button"
+                      onClick={() => toggleAktif(user.id)}
+                      disabled={user.role === 'super_admin'}
+                      className={cn(
+                        'text-xs px-2.5 py-1 rounded-full font-semibold disabled:opacity-40 transition-colors',
+                        user.aktif
+                          ? 'bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)]'
+                          : 'bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]'
+                      )}
+                    >
+                      {user.aktif ? 'Aktif' : 'Nonaktif'}
+                    </button>
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    {user.role !== 'super_admin' ? (
+                      konfirmasiHapus === user.id ? (
+                        <div className="flex gap-1.5 justify-center">
+                          <button
+                            type="button"
+                            onClick={() => hapus(user.id)}
+                            className="admin-btn-danger text-xs px-2 py-1 font-semibold"
+                          >
+                            Hapus?
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setKonfirmasiHapus(null)}
+                            className="admin-btn-secondary text-xs px-2 py-1"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setKonfirmasiHapus(user.id)}
+                          className="p-1.5 rounded-lg text-[var(--admin-text-muted)] hover:bg-[var(--admin-danger-soft)] hover:text-[var(--admin-danger)] transition-colors"
+                          title="Hapus pengguna"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )
+                    ) : (
+                      <span className="text-xs text-[var(--admin-text-muted)]">—</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      <div className="rounded-xl border border-accent/30 bg-accent/10 p-4 text-sm">
+      <div className="rounded-xl border border-[var(--admin-border)] bg-[var(--admin-info-soft)] p-4 text-sm">
         <div className="flex items-start gap-3">
-          <Shield className="h-5 w-5 text-accent shrink-0 mt-0.5" />
+          <Shield className="h-5 w-5 text-[var(--admin-info-text)] shrink-0 mt-0.5" />
           <div>
-            <strong className="text-white font-bold">Keamanan:</strong>{' '}
-            <span className="text-white/70">
-              Pastikan setiap pengguna menggunakan password unik dan kuat.
-              Untuk keamanan produksi, lindungi akses panel admin dengan Cloudflare Access (Zero Trust) dan lakukan rotasi password admin secara berkala.
+            <strong className="text-[var(--admin-text)] font-semibold">Keamanan:</strong>{' '}
+            <span className="text-[var(--admin-text-secondary)]">
+              Pastikan setiap pengguna menggunakan password unik dan kuat. Untuk keamanan produksi,
+              lindungi akses panel admin dengan Cloudflare Access (Zero Trust) dan lakukan rotasi
+              password admin secara berkala.
             </span>
           </div>
         </div>

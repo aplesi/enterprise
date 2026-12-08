@@ -35,10 +35,10 @@ interface CreateArticleResponse {
 }
 
 function getCharColor(length: number, max: number): string {
-  if (length === 0) return 'text-white/40'
-  if (length > max) return 'text-red-400 font-semibold'
-  if (length > max * 0.9) return 'text-amber-400 font-semibold'
-  return 'text-aqua-glow'
+  if (length === 0) return 'text-[var(--admin-text-muted)]'
+  if (length > max) return 'text-[var(--admin-danger)] font-semibold'
+  if (length > max * 0.9) return 'text-[var(--admin-warning-text)] font-semibold'
+  return 'text-[var(--admin-accent-text)]'
 }
 
 export default function TulisArtikelBaruPage() {
@@ -154,23 +154,23 @@ export default function TulisArtikelBaruPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-20">
+    <div className="max-w-6xl mx-auto space-y-6 pb-16">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Link
             href="/admin/artikel"
-            className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white transition-colors"
+            className="admin-btn-secondary p-2"
             title="Kembali ke daftar artikel"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-4 h-4" />
           </Link>
           <div>
-            <h1 className="text-lg font-bold text-white flex items-center gap-2">
-              <FileText className="w-5 h-5 text-aqua-glow" />
+            <h1 className="text-xl font-bold text-[var(--admin-text)] flex items-center gap-2">
+              <FileText className="w-5 h-5 text-[var(--admin-accent-text)]" />
               Tulis Artikel Manual
             </h1>
-            <p className="text-xs text-white/50 mt-0.5">
+            <p className="text-xs text-[var(--admin-text-secondary)] mt-0.5">
               Simpan langsung ke Cloudflare D1 + media Cloudinary (langsung aktif tanpa rebuild)
             </p>
           </div>
@@ -181,7 +181,7 @@ export default function TulisArtikelBaruPage() {
             type="button"
             onClick={() => handleSave('draft')}
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-bold text-white/90 hover:bg-white/10 transition-colors disabled:opacity-50"
+            className="admin-btn-secondary inline-flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
           >
             {saving && savingTarget === 'draft' ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -194,7 +194,7 @@ export default function TulisArtikelBaruPage() {
             type="button"
             onClick={() => handleSave('published')}
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-lg gradient-aqua px-5 py-2.5 text-sm font-bold text-white shadow-glow hover:opacity-90 transition-opacity disabled:opacity-50"
+            className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
           >
             {saving && savingTarget === 'published' ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -208,7 +208,7 @@ export default function TulisArtikelBaruPage() {
 
       {/* Feedback Error */}
       {error && (
-        <div className="p-4 bg-red-500/10 border border-red-500/20 text-red-300 rounded-xl flex items-start gap-3 text-sm">
+        <div className="p-4 rounded-xl border border-[var(--admin-danger)] bg-[var(--admin-danger-soft)] text-[var(--admin-danger)] flex items-start gap-3 text-sm">
           <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
           <span>{error}</span>
         </div>
@@ -216,18 +216,18 @@ export default function TulisArtikelBaruPage() {
 
       {/* Feedback Sukses */}
       {savedResult && (
-        <div className="p-4 bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
+        <div className="p-4 rounded-xl border border-[var(--admin-accent)] bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
           <div className="flex items-start gap-3">
             <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
             <div>
               <p className="font-semibold">{savedResult.message}</p>
-              <p className="text-xs text-emerald-200/80 mt-0.5 font-mono">/artikel/{savedResult.slug}</p>
+              <p className="text-xs opacity-80 mt-0.5 font-mono">/artikel/{savedResult.slug}</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Link
               href={`/admin/artikel/${savedResult.slug}`}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-bold text-white transition-colors"
+              className="admin-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
             >
               <Edit2 className="w-3.5 h-3.5" />
               Edit Artikel
@@ -236,7 +236,7 @@ export default function TulisArtikelBaruPage() {
               <Link
                 href={`/artikel/${savedResult.slug}`}
                 target="_blank"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 px-3 py-1.5 text-xs font-bold text-emerald-200 transition-colors"
+                className="admin-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 Lihat Artikel Live
@@ -246,47 +246,46 @@ export default function TulisArtikelBaruPage() {
         </div>
       )}
 
-      {/* Main Grid (tanpa tag <form> sesuai AGENTS.md) */}
+      {/* Main 2-Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Kolom Kiri (Utama) */}
+        {/* Kolom Kiri (Editor Utama) */}
         <div className="lg:col-span-2 space-y-5">
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4">
-            {/* Judul */}
+          <div className="admin-card p-5 space-y-4">
             <div>
-              <label className="block text-sm font-semibold text-white/80 mb-1.5">
-                Judul Artikel <span className="text-red-400">*</span>
+              <label className="block text-sm font-semibold text-[var(--admin-text)] mb-1.5">
+                Judul Artikel <span className="text-[var(--admin-danger)]">*</span>
               </label>
               <input
                 type="text"
                 value={judul}
                 onChange={(e) => handleJudulChange(e.target.value)}
                 placeholder="Contoh: Panduan Lengkap Persiapan Air Kolam Bioflok Ikan Nila"
-                className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-2.5 text-white placeholder:text-white/35 focus:outline-none focus:border-aqua-glow/50"
+                className="admin-input w-full text-base font-medium"
               />
             </div>
 
-            {/* Slug */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-white/70 flex items-center gap-1.5">
-                  <Globe className="w-3.5 h-3.5 text-aqua-glow" />
+                <label className="text-xs font-semibold text-[var(--admin-text-secondary)] flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5 text-[var(--admin-accent-text)]" />
                   Slug URL
                 </label>
-                <span className="text-xs text-white/40 font-mono">/artikel/{slug || 'slug-otomatis'}</span>
+                <span className="text-xs text-[var(--admin-text-muted)] font-mono">
+                  /artikel/{slug || 'slug-otomatis'}
+                </span>
               </div>
               <input
                 type="text"
                 value={slug}
                 onChange={(e) => handleSlugChange(e.target.value)}
                 placeholder="otomatis-dari-judul"
-                className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-2 text-sm text-white font-mono placeholder:text-white/35 focus:outline-none focus:border-aqua-glow/50"
+                className="admin-input w-full text-sm font-mono"
               />
             </div>
 
-            {/* Ringkasan */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-sm font-semibold text-white/80">Ringkasan (Excerpt)</label>
+                <label className="text-sm font-semibold text-[var(--admin-text)]">Ringkasan (Excerpt)</label>
                 <span className={`text-xs ${getCharColor(ringkasan.length, 160)}`}>
                   {ringkasan.length}/160 karakter
                 </span>
@@ -296,30 +295,30 @@ export default function TulisArtikelBaruPage() {
                 onChange={(e) => setRingkasan(e.target.value)}
                 rows={3}
                 placeholder="Ringkasan singkat isi artikel (disarankan maksimal 160 karakter)..."
-                className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-aqua-glow/50 resize-y"
+                className="admin-input w-full text-sm resize-y"
               />
             </div>
           </div>
 
-          {/* Markdown Editor + Preview */}
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+          {/* Editor Markdown + Preview */}
+          <div className="admin-card p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--admin-border)] pb-3">
               <div className="flex items-center gap-2.5">
-                <label className="text-sm font-semibold text-white/80">
-                  Konten (Markdown) <span className="text-red-400">*</span>
+                <label className="text-sm font-semibold text-[var(--admin-text)]">
+                  Konten (Markdown) <span className="text-[var(--admin-danger)]">*</span>
                 </label>
-                <span className="text-xs text-aqua-glow font-mono bg-aqua-glow/10 px-2 py-0.5 rounded">
+                <span className="text-xs font-mono rounded-md bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)] px-2 py-0.5 font-medium">
                   {wordCount} kata
                 </span>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="inline-flex rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] p-0.5">
                 <button
                   type="button"
                   onClick={() => setEditorMode('write')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
                     editorMode === 'write'
-                      ? 'bg-aqua-glow/20 text-aqua-glow'
-                      : 'bg-white/5 text-white/50 hover:text-white'
+                      ? 'bg-[var(--admin-surface)] text-[var(--admin-text)] shadow-sm'
+                      : 'text-[var(--admin-text-secondary)] hover:text-[var(--admin-text)]'
                   }`}
                 >
                   <Code className="w-3.5 h-3.5" />
@@ -328,10 +327,10 @@ export default function TulisArtikelBaruPage() {
                 <button
                   type="button"
                   onClick={() => setEditorMode('preview')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
                     editorMode === 'preview'
-                      ? 'bg-aqua-glow/20 text-aqua-glow'
-                      : 'bg-white/5 text-white/50 hover:text-white'
+                      ? 'bg-[var(--admin-surface)] text-[var(--admin-text)] shadow-sm'
+                      : 'text-[var(--admin-text-secondary)] hover:text-[var(--admin-text)]'
                   }`}
                 >
                   <Eye className="w-3.5 h-3.5" />
@@ -346,25 +345,24 @@ export default function TulisArtikelBaruPage() {
                 onChange={(e) => setKonten(e.target.value)}
                 rows={20}
                 placeholder={'## Pendahuluan\nTulis panduan teknis budidaya di sini...\n\n## Langkah-Langkah\n### 1. Persiapan Kolam\n...'}
-                className="w-full min-h-[460px] bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white font-mono text-sm placeholder:text-white/30 focus:outline-none focus:border-aqua-glow/50 resize-y leading-relaxed"
+                className="admin-input w-full min-h-[460px] font-mono text-sm resize-y leading-relaxed"
               />
             ) : previewHtml ? (
               <div
-                className="prose prose-invert prose-sm max-w-none min-h-[460px] max-h-[640px] overflow-y-auto rounded-xl border border-white/10 bg-black/20 p-5 text-white [&_h1]:text-white [&_h2]:text-white [&_h3]:text-white [&_p]:text-white/90 [&_li]:text-white/90 [&_strong]:text-white"
+                className="prose prose-sm max-w-none min-h-[460px] max-h-[640px] overflow-y-auto rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] p-5"
                 dangerouslySetInnerHTML={{ __html: previewHtml }}
               />
             ) : (
-              <div className="min-h-[460px] rounded-xl border border-dashed border-white/15 bg-black/10 flex items-center justify-center text-white/40 text-sm">
+              <div className="min-h-[460px] rounded-lg border border-dashed border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] flex items-center justify-center text-[var(--admin-text-muted)] text-sm">
                 Belum ada konten untuk dipratinjau.
               </div>
             )}
           </div>
         </div>
 
-        {/* Kolom Kanan (Sidebar) */}
+        {/* Kolom Kanan (Sidebar Metadata & Cloudinary) */}
         <div className="space-y-5">
-          {/* Gambar Utama Cloudinary */}
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-5">
+          <div className="admin-card p-5">
             <CloudinaryImageUploader
               value={gambar}
               onChange={setGambar}
@@ -374,20 +372,19 @@ export default function TulisArtikelBaruPage() {
             />
           </div>
 
-          {/* Meta & Publikasi */}
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4">
+          <div className="admin-card p-5 space-y-4">
             <div>
-              <label className="text-sm font-semibold text-white/80 mb-1.5 flex items-center gap-1.5">
-                <Tag className="w-4 h-4 text-aqua-glow" />
+              <label className="text-sm font-semibold text-[var(--admin-text)] mb-1.5 flex items-center gap-1.5">
+                <Tag className="w-4 h-4 text-[var(--admin-accent-text)]" />
                 Kategori
               </label>
               <select
                 value={kategori}
                 onChange={(e) => setKategori(e.target.value)}
-                className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-aqua-glow/50"
+                className="admin-input w-full text-sm"
               >
                 {KATEGORI_LIST.map((kat) => (
-                  <option key={kat.slug} value={kat.nama} className="bg-navy-deep text-white">
+                  <option key={kat.slug} value={kat.nama}>
                     {kat.nama}
                   </option>
                 ))}
@@ -395,17 +392,17 @@ export default function TulisArtikelBaruPage() {
             </div>
 
             <div>
-              <label className="text-sm font-semibold text-white/80 mb-1.5 flex items-center gap-1.5">
-                <User className="w-4 h-4 text-aqua-glow" />
+              <label className="text-sm font-semibold text-[var(--admin-text)] mb-1.5 flex items-center gap-1.5">
+                <User className="w-4 h-4 text-[var(--admin-accent-text)]" />
                 Penulis / Editor
               </label>
               <select
                 value={penulis}
                 onChange={(e) => setPenulis(e.target.value)}
-                className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-aqua-glow/50"
+                className="admin-input w-full text-sm"
               >
                 {PENULIS_LIST.map((p) => (
-                  <option key={p.slug} value={p.nama} className="bg-navy-deep text-white">
+                  <option key={p.slug} value={p.nama}>
                     {p.nama} — {p.spesialisasi}
                   </option>
                 ))}
@@ -413,34 +410,34 @@ export default function TulisArtikelBaruPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-white/80 mb-1.5">Status Default</label>
+              <label className="block text-sm font-semibold text-[var(--admin-text)] mb-1.5">Status Default</label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as 'draft' | 'published')}
-                className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-aqua-glow/50"
+                className="admin-input w-full text-sm"
               >
-                <option value="draft" className="bg-navy-deep text-white">Draft (Konsep — Direkomendasikan)</option>
-                <option value="published" className="bg-navy-deep text-white">Published (Terbit Langsung)</option>
+                <option value="draft">Draft (Konsep — Direkomendasikan)</option>
+                <option value="published">Published (Terbit Langsung)</option>
               </select>
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-white/80 mb-1.5">
-                Tags <span className="text-white/40 font-normal">(pisahkan koma)</span>
+              <label className="block text-sm font-semibold text-[var(--admin-text)] mb-1.5">
+                Tags <span className="text-[var(--admin-text-muted)] font-normal text-xs">(pisahkan koma)</span>
               </label>
               <input
                 type="text"
                 value={tagsInput}
                 onChange={(e) => setTagsInput(e.target.value)}
                 placeholder="budidaya nila, bioflok, kolam terpal"
-                className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-white text-sm placeholder:text-white/35 focus:outline-none focus:border-aqua-glow/50"
+                className="admin-input w-full text-sm"
               />
               {parsedTags.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {parsedTags.map((t) => (
                     <span
                       key={t}
-                      className="rounded-full bg-aqua-glow/15 border border-aqua-glow/25 px-2.5 py-0.5 text-[11px] font-semibold text-aqua-glow"
+                      className="rounded-full bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)] px-2.5 py-0.5 text-xs font-medium"
                     >
                       #{t}
                     </span>
@@ -450,41 +447,36 @@ export default function TulisArtikelBaruPage() {
             </div>
           </div>
 
-          {/* SEO Optimization */}
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4">
-            <h3 className="text-sm font-semibold text-white/80 border-b border-white/10 pb-2">
+          <div className="admin-card p-5 space-y-4">
+            <h3 className="text-sm font-semibold text-[var(--admin-text)] border-b border-[var(--admin-border)] pb-2">
               Optimasi SEO
             </h3>
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-white/60">SEO Title</label>
-                <span className={`text-[11px] ${getCharColor(seoTitle.length, 60)}`}>
-                  {seoTitle.length}/60
-                </span>
+                <label className="text-xs font-semibold text-[var(--admin-text-secondary)]">SEO Title</label>
+                <span className={`text-xs ${getCharColor(seoTitle.length, 60)}`}>{seoTitle.length}/60</span>
               </div>
               <input
                 type="text"
                 value={seoTitle}
                 onChange={(e) => setSeoTitle(e.target.value)}
                 placeholder="Kosongkan untuk pakai judul utama"
-                className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-white text-sm placeholder:text-white/35 focus:outline-none focus:border-aqua-glow/50"
+                className="admin-input w-full text-sm"
               />
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-white/60">SEO Description</label>
-                <span className={`text-[11px] ${getCharColor(seoDesc.length, 160)}`}>
-                  {seoDesc.length}/160
-                </span>
+                <label className="text-xs font-semibold text-[var(--admin-text-secondary)]">SEO Description</label>
+                <span className={`text-xs ${getCharColor(seoDesc.length, 160)}`}>{seoDesc.length}/160</span>
               </div>
               <textarea
                 value={seoDesc}
                 onChange={(e) => setSeoDesc(e.target.value)}
                 rows={3}
                 placeholder="Kosongkan untuk pakai ringkasan artikel"
-                className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-white text-sm placeholder:text-white/35 focus:outline-none focus:border-aqua-glow/50 resize-none"
+                className="admin-input w-full text-sm resize-none"
               />
             </div>
           </div>

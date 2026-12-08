@@ -22,12 +22,11 @@ interface Tag {
 }
 
 const WARNA_OPTIONS = [
-  { label: 'Aqua', value: 'aqua', kelas: 'bg-aqua-glow/20 text-aqua-glow border-aqua-glow/30' },
-  { label: 'Accent', value: 'accent', kelas: 'bg-accent/20 text-accent border-accent/30' },
-  { label: 'Amber', value: 'amber', kelas: 'bg-amber-400/20 text-amber-300 border-amber-400/30' },
-  { label: 'Red', value: 'red', kelas: 'bg-red-400/20 text-red-300 border-red-400/30' },
-  { label: 'Purple', value: 'purple', kelas: 'bg-purple-400/20 text-purple-300 border-purple-400/30' },
-  { label: 'Gray', value: 'gray', kelas: 'bg-white/10 text-white/70 border-white/20' },
+  { label: 'Hijau (Utama)', value: 'aqua', kelas: 'bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)] border-[var(--admin-accent)]' },
+  { label: 'Biru (Info)', value: 'accent', kelas: 'bg-[var(--admin-info-soft)] text-[var(--admin-info-text)] border-[var(--admin-info-text)]' },
+  { label: 'Kuning', value: 'amber', kelas: 'bg-[var(--admin-warning-soft)] text-[var(--admin-warning-text)] border-[var(--admin-warning-text)]' },
+  { label: 'Merah', value: 'red', kelas: 'bg-[var(--admin-danger-soft)] text-[var(--admin-danger)] border-[var(--admin-danger)]' },
+  { label: 'Netral', value: 'gray', kelas: 'bg-[var(--admin-surface-muted)] text-[var(--admin-text-secondary)] border-[var(--admin-border-strong)]' },
 ]
 
 const KATEGORI_DEFAULT: Kategori[] = [
@@ -37,11 +36,16 @@ const KATEGORI_DEFAULT: Kategori[] = [
   { id: '4', nama: 'Manajemen Kolam', slug: 'kolam', deskripsi: 'Pengelolaan kolam budidaya ikan', icon: 'folder', warna: 'accent', jumlahArtikel: 0, aktif: true },
   { id: '5', nama: 'Panen & Pascapanen', slug: 'panen', deskripsi: 'Teknik panen dan pengolahan ikan', icon: 'folder', warna: 'amber', jumlahArtikel: 0, aktif: true },
   { id: '6', nama: 'Bisnis & Pemasaran', slug: 'bisnis', deskripsi: 'Strategi bisnis dan pemasaran ikan', icon: 'folder', warna: 'amber', jumlahArtikel: 0, aktif: true },
-  { id: '7', nama: 'Tips & Trik', slug: 'tips', deskripsi: 'Tips praktis budidaya ikan', icon: 'folder', warna: 'purple', jumlahArtikel: 0, aktif: true },
+  { id: '7', nama: 'Tips & Trik', slug: 'tips', deskripsi: 'Tips praktis budidaya ikan', icon: 'folder', warna: 'gray', jumlahArtikel: 0, aktif: true },
 ]
 
-function slugify(text: string) {
-  return text.toLowerCase().replace(/[^a-z0-9\\s-]/g, '').replace(/\\s+/g, '-').replace(/-+/g, '-').trim()
+function slugifyText(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .trim()
 }
 
 export default function KategoriPage() {
@@ -50,25 +54,23 @@ export default function KategoriPage() {
   const [tagList, setTagList] = useState<Tag[]>([])
   const [modeEdit, setModeEdit] = useState<string | null>(null)
   const [modeTambah, setModeTambah] = useState(false)
-  const [form, setForm] = useState({ nama: '', deskripsi: '', icon: '🐟', warna: 'aqua' })
+  const [form, setForm] = useState({ nama: '', deskripsi: '', icon: 'folder', warna: 'aqua' })
   const [tagInput, setTagInput] = useState('')
   const [konfirmasiHapus, setKonfirmasiHapus] = useState<string | null>(null)
 
   useEffect(() => {
-    // Load Kategori
     fetch('/api/kategori')
       .then((res) => res.json())
-      .then((data) => {
+      .then((data: { success?: boolean; data?: Kategori[] }) => {
         if (data.success && data.data && data.data.length > 0) {
           setKategoriList(data.data)
         }
       })
       .catch(() => {})
 
-    // Load Tags
     fetch('/api/kategori/tags')
       .then((res) => res.json())
-      .then((data) => {
+      .then((data: { success?: boolean; data?: Tag[] }) => {
         if (data.success && data.data) {
           setTagList(data.data)
         }
@@ -84,7 +86,7 @@ export default function KategoriPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(list),
       })
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Gagal simpan kategori', err)
     }
   }
@@ -97,7 +99,7 @@ export default function KategoriPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(list),
       })
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Gagal simpan tag', err)
     }
   }
@@ -106,152 +108,168 @@ export default function KategoriPage() {
     if (!form.nama.trim()) return
     const baru: Kategori = {
       id: Date.now().toString(),
-      nama: form.nama,
-      slug: slugify(form.nama),
-      deskripsi: form.deskripsi,
+      nama: form.nama.trim(),
+      slug: slugifyText(form.nama),
+      deskripsi: form.deskripsi.trim(),
       icon: form.icon,
       warna: form.warna,
       jumlahArtikel: 0,
       aktif: true,
     }
     simpanKategori([...kategoriList, baru])
-    setForm({ nama: '', deskripsi: '', icon: '🐟', warna: 'aqua' })
+    setForm({ nama: '', deskripsi: '', icon: 'folder', warna: 'aqua' })
     setModeTambah(false)
   }
 
   function updateKategori(id: string) {
-    simpanKategori(kategoriList.map(k =>
-      k.id === id ? { ...k, ...form, slug: slugify(form.nama) } : k
-    ))
+    simpanKategori(
+      kategoriList.map((k) =>
+        k.id === id ? { ...k, ...form, slug: slugifyText(form.nama) } : k
+      )
+    )
     setModeEdit(null)
   }
 
   function toggleAktif(id: string) {
-    simpanKategori(kategoriList.map(k => k.id === id ? { ...k, aktif: !k.aktif } : k))
+    simpanKategori(kategoriList.map((k) => (k.id === id ? { ...k, aktif: !k.aktif } : k)))
   }
 
   function hapusKategori(id: string) {
-    simpanKategori(kategoriList.filter(k => k.id !== id))
+    simpanKategori(kategoriList.filter((k) => k.id !== id))
     setKonfirmasiHapus(null)
   }
 
   function tambahTag() {
-    const tags = tagInput.split(',').map(t => t.trim()).filter(Boolean)
+    const tags = tagInput
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean)
     const baru: Tag[] = tags
-      .filter(t => !tagList.find(tg => tg.nama.toLowerCase() === t.toLowerCase()))
-      .map(t => ({ id: Date.now().toString() + t, nama: t, slug: slugify(t), jumlahArtikel: 0 }))
-    simpanTag([...tagList, ...baru])
+      .filter((t) => !tagList.find((tg) => tg.nama.toLowerCase() === t.toLowerCase()))
+      .map((t) => ({ id: Date.now().toString() + t, nama: t, slug: slugifyText(t), jumlahArtikel: 0 }))
+    if (baru.length > 0) {
+      simpanTag([...tagList, ...baru])
+    }
     setTagInput('')
   }
 
   function hapusTag(id: string) {
-    simpanTag(tagList.filter(t => t.id !== id))
+    simpanTag(tagList.filter((t) => t.id !== id))
   }
 
-  const warnaKelas = (w: string) => WARNA_OPTIONS.find(o => o.value === w)?.kelas || WARNA_OPTIONS[0].kelas
-
   return (
-    <div className="w-full space-y-6">
+    <div className="max-w-5xl mx-auto space-y-6">
+      {/* Header */}
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-white">Kategori & Tag</h1>
-        <p className="text-white/60 text-sm mt-1">Kelola kategori dan tag artikel Aplesi</p>
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--admin-text)]">Kategori &amp; Tag</h1>
+        <p className="text-sm text-[var(--admin-text-secondary)] mt-1">
+          Kelola taksonomi kategori dan daftar tag artikel APLESI.
+        </p>
       </div>
 
       {/* Tab */}
-      <div className="flex border-b border-white/10">
-        {(['kategori', 'tag'] as const).map(t => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={`flex items-center gap-2 px-5 py-3 text-sm font-bold border-b-2 transition-all capitalize ${
-              tab === t
-                ? 'border-aqua-glow text-aqua-glow'
-                : 'border-transparent text-white/60 hover:text-white/80'
-            }`}
-          >
-            {t === 'kategori' ? <Folder className="h-4 w-4" /> : <TagIcon className="h-4 w-4" />}
-            {t}
-          </button>
-        ))}
+      <div className="flex border-b border-[var(--admin-border)]">
+        {(['kategori', 'tag'] as const).map((t) => {
+          const active = tab === t
+          return (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTab(t)}
+              className={`inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition-colors capitalize ${
+                active
+                  ? 'border-[var(--admin-accent)] text-[var(--admin-accent-text)]'
+                  : 'border-transparent text-[var(--admin-text-secondary)] hover:text-[var(--admin-text)]'
+              }`}
+            >
+              {t === 'kategori' ? <Folder className="h-4 w-4" /> : <TagIcon className="h-4 w-4" />}
+              {t === 'kategori' ? `Kategori (${kategoriList.length})` : `Tag (${tagList.length})`}
+            </button>
+          )
+        })}
       </div>
 
       {/* === TAB KATEGORI === */}
       {tab === 'kategori' && (
         <div className="space-y-4">
-          {/* Tombol Tambah */}
           <div className="flex justify-end">
             <button
+              type="button"
               onClick={() => setModeTambah(!modeTambah)}
-              className="flex items-center gap-2 rounded-lg gradient-aqua px-4 py-2 text-sm font-bold text-white shadow-glow hover:opacity-90 transition-opacity"
+              className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm"
             >
               <Plus className="h-4 w-4" />
               Tambah Kategori
             </button>
           </div>
 
-          {/* Form Tambah */}
           {modeTambah && (
-            <div className="rounded-xl border-2 border-aqua-glow/30 bg-aqua-glow/5 p-5 backdrop-blur-xl space-y-4">
-              <h3 className="font-bold text-white flex items-center gap-2">
-                <Plus className="h-4 w-4" />
+            <div className="admin-card p-5 space-y-4 border-[var(--admin-accent)]">
+              <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
+                <Plus className="h-4 w-4 text-[var(--admin-accent-text)]" />
                 Tambah Kategori Baru
               </h3>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
+                  <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1.5">
                     Nama Kategori *
                   </label>
                   <input
                     value={form.nama}
-                    onChange={e => setForm({ ...form, nama: e.target.value })}
+                    onChange={(e) => setForm({ ...form, nama: e.target.value })}
                     placeholder="cth: Nutrisi Ikan"
-                    className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                    className="admin-input w-full text-sm"
                   />
                   {form.nama && (
-                    <p className="text-xs text-white/40 mt-1">slug: /{slugify(form.nama)}</p>
+                    <p className="text-xs text-[var(--admin-text-muted)] mt-1 font-mono">
+                      slug: /{slugifyText(form.nama)}
+                    </p>
                   )}
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
+                  <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1.5">
                     Deskripsi
                   </label>
                   <input
                     value={form.deskripsi}
-                    onChange={e => setForm({ ...form, deskripsi: e.target.value })}
+                    onChange={(e) => setForm({ ...form, deskripsi: e.target.value })}
                     placeholder="Deskripsi singkat kategori"
-                    className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                    className="admin-input w-full text-sm"
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-1 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">Warna</label>
-                  <div className="flex flex-wrap gap-2">
-                    {WARNA_OPTIONS.map(w => (
-                      <button
-                        key={w.value}
-                        onClick={() => setForm({ ...form, warna: w.value })}
-                        className={`px-3 py-1.5 rounded-lg border text-sm font-bold transition-all ${w.kelas} ${
-                          form.warna === w.value ? 'ring-2 ring-offset-1 ring-offset-navy-deep ring-aqua-glow' : ''
-                        }`}
-                      >
-                        {w.label}
-                      </button>
-                    ))}
-                  </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-2">
+                  Warna Label
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {WARNA_OPTIONS.map((w) => (
+                    <button
+                      key={w.value}
+                      type="button"
+                      onClick={() => setForm({ ...form, warna: w.value })}
+                      className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all ${w.kelas} ${
+                        form.warna === w.value ? 'ring-2 ring-[var(--admin-accent)]' : 'opacity-80 hover:opacity-100'
+                      }`}
+                    >
+                      {w.label}
+                    </button>
+                  ))}
                 </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex items-center gap-2 pt-1">
                 <button
+                  type="button"
                   onClick={tambahKategori}
-                  className="flex items-center gap-1.5 rounded-lg gradient-aqua px-4 py-2 text-sm font-bold text-white shadow-glow hover:opacity-90 transition-opacity"
+                  className="admin-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
                 >
                   <Check className="h-4 w-4" />
                   Simpan
                 </button>
                 <button
+                  type="button"
                   onClick={() => setModeTambah(false)}
-                  className="rounded-lg border border-white/20 bg-white/5 px-4 py-2 text-sm font-bold text-white/80 hover:bg-white/10 transition-all"
+                  className="admin-btn-secondary px-4 py-2 text-sm"
                 >
                   Batal
                 </button>
@@ -261,38 +279,37 @@ export default function KategoriPage() {
 
           {/* Grid Kategori */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {kategoriList.map(kat => (
+            {kategoriList.map((kat) => (
               <div
                 key={kat.id}
-                className={`rounded-xl border border-white/10 bg-white/5 p-5 backdrop-blur-xl ${
-                  !kat.aktif ? 'opacity-50' : ''
-                }`}
+                className={`admin-card p-5 transition-opacity ${!kat.aktif ? 'opacity-60' : ''}`}
               >
                 {modeEdit === kat.id ? (
                   <div className="space-y-3">
                     <input
                       value={form.nama}
-                      onChange={e => setForm({ ...form, nama: e.target.value })}
-                      className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white font-semibold focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                      onChange={(e) => setForm({ ...form, nama: e.target.value })}
+                      className="admin-input w-full text-sm font-semibold"
                     />
                     <input
                       value={form.deskripsi}
-                      onChange={e => setForm({ ...form, deskripsi: e.target.value })}
-                      className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                      onChange={(e) => setForm({ ...form, deskripsi: e.target.value })}
+                      className="admin-input w-full text-sm"
                       placeholder="Deskripsi"
                     />
-
                     <div className="flex gap-2">
                       <button
+                        type="button"
                         onClick={() => updateKategori(kat.id)}
-                        className="flex items-center gap-1.5 rounded-lg gradient-aqua px-3 py-1.5 text-xs font-bold text-white shadow-glow hover:opacity-90 transition-opacity"
+                        className="admin-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
                       >
                         <Check className="h-3.5 w-3.5" />
                         Simpan
                       </button>
                       <button
+                        type="button"
                         onClick={() => setModeEdit(null)}
-                        className="rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-bold text-white/80 hover:bg-white/10 transition-all"
+                        className="admin-btn-secondary px-3 py-1.5 text-xs"
                       >
                         Batal
                       </button>
@@ -300,34 +317,36 @@ export default function KategoriPage() {
                   </div>
                 ) : (
                   <>
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-3">
-                        <div>
-                          <h3 className="text-xl font-bold text-white mb-1">{kat.nama}</h3>
-                          <p className="text-xs text-white/40">/{kat.slug} · {kat.jumlahArtikel} artikel</p>
-                        </div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-base font-bold text-[var(--admin-text)]">{kat.nama}</h3>
+                        <p className="text-xs text-[var(--admin-text-muted)] font-mono mt-0.5">
+                          /{kat.slug} · {kat.jumlahArtikel} artikel
+                        </p>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => toggleAktif(kat.id)}
-                          className={`text-xs px-2.5 py-1 rounded-full font-bold transition-all ${
-                            kat.aktif
-                              ? 'bg-aqua-glow/20 text-aqua-glow'
-                              : 'bg-white/10 text-white/50'
-                          }`}
-                        >
-                          {kat.aktif ? 'Aktif' : 'Nonaktif'}
-                        </button>
-                      </div>
-                    </div>
-                    <p className="text-sm text-white/60 mt-3">{kat.deskripsi}</p>
-                    <div className="flex gap-2 mt-4">
                       <button
+                        type="button"
+                        onClick={() => toggleAktif(kat.id)}
+                        className={`text-xs px-2.5 py-0.5 rounded-full font-semibold transition-colors ${
+                          kat.aktif
+                            ? 'bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)]'
+                            : 'bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]'
+                        }`}
+                      >
+                        {kat.aktif ? 'Aktif' : 'Nonaktif'}
+                      </button>
+                    </div>
+                    <p className="text-sm text-[var(--admin-text-secondary)] mt-3 leading-relaxed">
+                      {kat.deskripsi}
+                    </p>
+                    <div className="flex items-center gap-2 mt-4 pt-3 border-t border-[var(--admin-border)]">
+                      <button
+                        type="button"
                         onClick={() => {
                           setModeEdit(kat.id)
                           setForm({ nama: kat.nama, deskripsi: kat.deskripsi, icon: kat.icon, warna: kat.warna })
                         }}
-                        className="flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-bold text-white/80 hover:bg-white/10 transition-all"
+                        className="admin-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
                       >
                         <Edit className="h-3.5 w-3.5" />
                         Edit
@@ -335,22 +354,26 @@ export default function KategoriPage() {
                       {konfirmasiHapus === kat.id ? (
                         <>
                           <button
+                            type="button"
                             onClick={() => hapusKategori(kat.id)}
-                            className="text-xs bg-red-500/20 hover:bg-red-500/30 text-red-300 px-3 py-1.5 rounded-lg font-bold transition-all"
+                            className="admin-btn-danger px-3 py-1.5 text-xs font-semibold"
                           >
-                            Hapus?
+                            Konfirmasi Hapus
                           </button>
                           <button
+                            type="button"
                             onClick={() => setKonfirmasiHapus(null)}
-                            className="text-xs border border-white/20 bg-white/5 hover:bg-white/10 text-white/80 px-3 py-1.5 rounded-lg font-bold transition-all"
+                            className="admin-btn-secondary px-3 py-1.5 text-xs"
                           >
                             Batal
                           </button>
                         </>
                       ) : (
                         <button
+                          type="button"
                           onClick={() => setKonfirmasiHapus(kat.id)}
-                          className="text-white/40 hover:text-red-300 px-2 py-1.5 rounded-lg transition-colors"
+                          className="p-1.5 rounded-lg text-[var(--admin-text-muted)] hover:text-[var(--admin-danger)] hover:bg-[var(--admin-danger-soft)] transition-colors"
+                          title="Hapus kategori"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -367,54 +390,57 @@ export default function KategoriPage() {
       {/* === TAB TAG === */}
       {tab === 'tag' && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-white/10 bg-white/5 p-5 backdrop-blur-xl">
-            <h3 className="font-bold text-white mb-3 flex items-center gap-2">
-              <Plus className="h-4 w-4" />
+          <div className="admin-card p-5 space-y-3">
+            <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
+              <Plus className="h-4 w-4 text-[var(--admin-accent-text)]" />
               Tambah Tag Baru
             </h3>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 value={tagInput}
-                onChange={e => setTagInput(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && tambahTag()}
+                onChange={(e) => setTagInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && tambahTag()}
                 placeholder="ketik tag, pisah dengan koma: ikan nila, pakan alami, kolam terpal"
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all flex-1"
+                className="admin-input flex-1 text-sm"
               />
               <button
+                type="button"
                 onClick={tambahTag}
-                className="flex items-center gap-2 rounded-lg gradient-aqua px-4 py-2.5 font-bold text-white shadow-glow hover:opacity-90 transition-opacity whitespace-nowrap"
+                className="admin-btn-primary inline-flex items-center justify-center gap-2 px-4 py-2 text-sm whitespace-nowrap"
               >
                 <Plus className="h-4 w-4" />
                 Tambah
               </button>
             </div>
-            <p className="text-xs text-white/40 mt-2">Pisahkan beberapa tag dengan koma. Tekan Enter untuk menambah.</p>
+            <p className="text-xs text-[var(--admin-text-muted)]">
+              Pisahkan beberapa tag dengan koma. Tekan Enter untuk menambah.
+            </p>
           </div>
 
           {tagList.length === 0 ? (
-            <div className="text-center py-10 text-white/40">
-              <TagIcon className="h-12 w-12 mx-auto mb-3 text-white/30" />
-              <p className="text-sm font-semibold">Belum ada tag</p>
+            <div className="admin-card p-12 text-center text-[var(--admin-text-muted)]">
+              <TagIcon className="h-10 w-10 mx-auto mb-3 opacity-50" />
+              <p className="text-sm font-semibold text-[var(--admin-text)]">Belum ada tag terdaftar</p>
             </div>
           ) : (
-            <div className="rounded-xl border border-white/10 bg-white/5 p-5 backdrop-blur-xl">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-bold text-white flex items-center gap-2">
-                  <TagIcon className="h-4 w-4" />
-                  Semua Tag ({tagList.length})
-                </h3>
-              </div>
+            <div className="admin-card p-5 space-y-4">
+              <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
+                <TagIcon className="h-4 w-4 text-[var(--admin-accent-text)]" />
+                Semua Tag ({tagList.length})
+              </h3>
               <div className="flex flex-wrap gap-2">
-                {tagList.map(tag => (
+                {tagList.map((tag) => (
                   <div
                     key={tag.id}
-                    className="flex items-center gap-2 bg-white/10 text-white/80 px-3 py-1.5 rounded-full text-sm font-semibold"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] text-[var(--admin-text)] px-3 py-1 text-xs font-medium"
                   >
-                    <span>{tag.nama}</span>
-                    <span className="text-white/40 text-xs">({tag.jumlahArtikel})</span>
+                    <span>#{tag.nama}</span>
+                    <span className="text-[var(--admin-text-muted)]">({tag.jumlahArtikel})</span>
                     <button
+                      type="button"
                       onClick={() => hapusTag(tag.id)}
-                      className="ml-1 text-white/40 hover:text-red-300 leading-none transition-colors"
+                      className="ml-0.5 text-[var(--admin-text-muted)] hover:text-[var(--admin-danger)] transition-colors"
+                      title={`Hapus tag ${tag.nama}`}
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>

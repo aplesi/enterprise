@@ -3,11 +3,32 @@
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import {
-  Cloud, Mail, Lock, DollarSign,
-  Settings as SettingsIcon, Loader2, Save, XCircle, Check,
-  Eye, EyeOff, ExternalLink, RefreshCw, CheckCircle2,
-  Clock, Key, Zap, Cpu, Plus, Trash2, AlertTriangle,
-  Sparkles, Image as ImageIcon, Bot, Copy, ShieldCheck
+  Cloud,
+  Mail,
+  Lock,
+  DollarSign,
+  Settings as SettingsIcon,
+  Loader2,
+  Save,
+  XCircle,
+  Check,
+  Eye,
+  EyeOff,
+  ExternalLink,
+  RefreshCw,
+  CheckCircle2,
+  Clock,
+  Key,
+  Zap,
+  Cpu,
+  Plus,
+  Trash2,
+  AlertTriangle,
+  Sparkles,
+  Image as ImageIcon,
+  Bot,
+  Copy,
+  ShieldCheck,
 } from 'lucide-react'
 import type { AiImageTestResult } from '@/types'
 
@@ -18,6 +39,8 @@ const IMAGE_MODEL_PRESETS = [
   '@cf/leonardoai/phoenix-1.0',
   '@cf/stabilityai/stable-diffusion-xl-base-1.0',
 ]
+
+type SettingsTab = 'ai' | 'media' | 'muse' | 'system'
 
 interface SettingField {
   key: string
@@ -54,7 +77,7 @@ interface GroqKeyEntry {
   isSet: boolean
 }
 
-const SETTINGS: { grup: string; icon: typeof Cloud; deskripsi?: string; fields: SettingField[] }[] = [
+const SYSTEM_SETTINGS: { grup: string; icon: typeof Cloud; deskripsi?: string; fields: SettingField[] }[] = [
   {
     grup: 'Cloudflare',
     icon: Cloud,
@@ -83,7 +106,7 @@ const SETTINGS: { grup: string; icon: typeof Cloud; deskripsi?: string; fields: 
         placeholder: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
         tipe: 'text',
         required: false,
-        keterangan: 'Untuk menyimpan settings. Buat via: wrangler kv:namespace create aplesi-kv',
+        keterangan: 'Untuk menyimpan pengaturan. Buat via: wrangler kv:namespace create aplesi-kv',
       },
     ],
   },
@@ -97,7 +120,7 @@ const SETTINGS: { grup: string; icon: typeof Cloud; deskripsi?: string; fields: 
         placeholder: 're_xxxxxxxxxxxxxxxxxxxx',
         tipe: 'password',
         required: false,
-        keterangan: 'Untuk kirim email newsletter ke subscriber. Gratis 3000 email/bulan',
+        keterangan: 'Untuk kirim email newsletter ke subscriber (gratis 3.000 email/bulan)',
         link: 'https://resend.com',
         linkLabel: 'Daftar di resend.com',
       },
@@ -121,7 +144,7 @@ const SETTINGS: { grup: string; icon: typeof Cloud; deskripsi?: string; fields: 
         placeholder: 'admin@aplesi.my.id',
         tipe: 'email',
         required: true,
-        keterangan: 'Email untuk login ke admin panel',
+        keterangan: 'Email untuk login ke panel admin',
       },
       {
         key: 'ADMIN_PASSWORD',
@@ -133,7 +156,7 @@ const SETTINGS: { grup: string; icon: typeof Cloud; deskripsi?: string; fields: 
       },
       {
         key: 'NEXTAUTH_SECRET',
-        label: 'NextAuth Secret',
+        label: 'Session Secret',
         placeholder: 'random string 32 karakter',
         tipe: 'password',
         required: true,
@@ -165,12 +188,21 @@ const SETTINGS: { grup: string; icon: typeof Cloud; deskripsi?: string; fields: 
   },
 ]
 
+const TABS: { id: SettingsTab; label: string; icon: typeof Cpu }[] = [
+  { id: 'ai', label: 'AI & Teks (Groq)', icon: Cpu },
+  { id: 'media', label: 'Media (Cloudinary & Router)', icon: ImageIcon },
+  { id: 'muse', label: 'Agen Muse.ai', icon: Bot },
+  { id: 'system', label: 'Cloudflare & Sistem', icon: Cloud },
+]
+
 export default function SettingsPage() {
+  const [activeTab, setActiveTab] = useState<SettingsTab>('ai')
   const [values, setValues] = useState<Record<string, string>>({})
   const [show, setShow] = useState<Record<string, boolean>>({})
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState<Record<string, boolean>>({})
   const [error, setError] = useState('')
+  const [globalSavedMsg, setGlobalSavedMsg] = useState('')
 
   // Groq status
   const [groqStatus, setGroqStatus] = useState<GroqStatus | null>(null)
@@ -198,7 +230,7 @@ export default function SettingsPage() {
   useEffect(() => {
     fetch('/api/settings')
       .then((r) => r.json())
-      .then((data) => {
+      .then((data: { success?: boolean; data?: Record<string, string> }) => {
         if (data.success) {
           const loaded = data.data || {}
           setValues(loaded)
@@ -214,11 +246,20 @@ export default function SettingsPage() {
     setGroqLoading(true)
     fetch('/api/groq/status')
       .then((r) => r.json())
-      .then((data) => {
-        if (data.success) setGroqStatus(data.data)
+      .then((data: { success?: boolean; data?: GroqStatus }) => {
+        if (data.success && data.data) setGroqStatus(data.data)
       })
       .catch(() => {})
       .finally(() => setGroqLoading(false))
+  }, [])
+
+  const fetchGroqKeys = useCallback(() => {
+    fetch('/api/groq/keys')
+      .then((r) => r.json())
+      .then((data: { success?: boolean; data?: { keys?: GroqKeyEntry[] } }) => {
+        if (data.success) setGroqKeys(data.data?.keys || [])
+      })
+      .catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -226,19 +267,8 @@ export default function SettingsPage() {
     fetchGroqKeys()
     const interval = setInterval(fetchGroqStatus, 30000)
     return () => clearInterval(interval)
-  }, [fetchGroqStatus])
+  }, [fetchGroqStatus, fetchGroqKeys])
 
-  // Fetch dynamic Groq keys from KV
-  const fetchGroqKeys = useCallback(() => {
-    fetch('/api/groq/keys')
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success) setGroqKeys(data.data.keys || [])
-      })
-      .catch(() => {})
-  }, [])
-
-  // Add new Groq API key
   async function tambahGroqKey() {
     if (!newKeyValue.trim() || newKeyValue.trim().length < 10) {
       setKeyActionMsg({ type: 'error', text: 'API key tidak valid (minimal 10 karakter)' })
@@ -252,9 +282,9 @@ export default function SettingsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ apiKey: newKeyValue.trim() }),
       })
-      const data = await res.json()
-      if (!data.success) throw new Error(data.error)
-      setKeyActionMsg({ type: 'success', text: data.message })
+      const data = (await res.json()) as { success?: boolean; message?: string; error?: string }
+      if (!data.success) throw new Error(data.error || 'Gagal menambahkan key')
+      setKeyActionMsg({ type: 'success', text: data.message || 'API key berhasil ditambahkan' })
       setNewKeyValue('')
       fetchGroqKeys()
       fetchGroqStatus()
@@ -265,7 +295,6 @@ export default function SettingsPage() {
     }
   }
 
-  // Delete Groq API key
   async function hapusGroqKey(label: string) {
     if (!confirm(`Yakin ingin menghapus ${label}? Key ini tidak akan bisa dipakai lagi untuk generate.`)) return
     setDeletingKey(label)
@@ -276,9 +305,9 @@ export default function SettingsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ label }),
       })
-      const data = await res.json()
-      if (!data.success) throw new Error(data.error)
-      setKeyActionMsg({ type: 'success', text: data.message })
+      const data = (await res.json()) as { success?: boolean; message?: string; error?: string }
+      if (!data.success) throw new Error(data.error || 'Gagal menghapus key')
+      setKeyActionMsg({ type: 'success', text: data.message || 'API key berhasil dihapus' })
       fetchGroqKeys()
       fetchGroqStatus()
     } catch (err: unknown) {
@@ -291,17 +320,22 @@ export default function SettingsPage() {
   async function simpanSemua() {
     setSaving(true)
     setError('')
+    setGlobalSavedMsg('')
     try {
       const res = await fetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(values),
       })
-      const data = await res.json()
-      if (!data.success) throw new Error(data.error)
+      const data = (await res.json()) as { success?: boolean; error?: string }
+      if (!data.success) throw new Error(data.error || 'Gagal menyimpan pengaturan')
       const allKeys = Object.fromEntries(Object.keys(values).map((k) => [k, true]))
       setSaved(allKeys)
-      setTimeout(() => setSaved({}), 3000)
+      setGlobalSavedMsg('Semua pengaturan berhasil disimpan ke Cloudflare KV.')
+      setTimeout(() => {
+        setSaved({})
+        setGlobalSavedMsg('')
+      }, 3000)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan')
     } finally {
@@ -323,7 +357,7 @@ export default function SettingsPage() {
           enabled: values['IMAGE_ROUTER_ENABLED'] === 'true',
         }),
       })
-      const data: AiImageTestResult = await res.json()
+      const data = (await res.json()) as AiImageTestResult
       setImageTestResult(data)
     } catch (err: unknown) {
       setImageTestResult({
@@ -332,6 +366,46 @@ export default function SettingsPage() {
       })
     } finally {
       setTestingImage(false)
+    }
+  }
+
+  async function simpanImageRouter() {
+    setSaving(true)
+    setError('')
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          IMAGE_ROUTER_ENABLED: values['IMAGE_ROUTER_ENABLED'] || 'false',
+          IMAGE_ROUTER_URL: values['IMAGE_ROUTER_URL'] || '',
+          IMAGE_ROUTER_KEY: values['IMAGE_ROUTER_KEY'] || '',
+          IMAGE_ROUTER_MODEL: values['IMAGE_ROUTER_MODEL'] || 'ag/gemini-3.1-flash-image-16x9',
+        }),
+      })
+      const data = (await res.json()) as { success?: boolean; error?: string }
+      if (!data.success) throw new Error(data.error || 'Gagal menyimpan pengaturan router')
+      setSaved((prev) => ({
+        ...prev,
+        IMAGE_ROUTER_ENABLED: true,
+        IMAGE_ROUTER_URL: true,
+        IMAGE_ROUTER_KEY: true,
+        IMAGE_ROUTER_MODEL: true,
+      }))
+      setTimeout(() => {
+        setSaved((prev) => {
+          const copy = { ...prev }
+          delete copy.IMAGE_ROUTER_ENABLED
+          delete copy.IMAGE_ROUTER_URL
+          delete copy.IMAGE_ROUTER_KEY
+          delete copy.IMAGE_ROUTER_MODEL
+          return copy
+        })
+      }, 3000)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan router')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -476,8 +550,7 @@ export default function SettingsPage() {
   }
 
   function formatTimeRemaining(readyAt: number): string {
-    const now = Date.now()
-    const diff = readyAt - now
+    const diff = readyAt - Date.now()
     if (diff <= 0) return 'Siap digunakan'
     const minutes = Math.floor(diff / 60000)
     const seconds = Math.floor((diff % 60000) / 1000)
@@ -485,21 +558,23 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="w-full space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="max-w-5xl mx-auto space-y-6 pb-16">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-white flex items-center gap-2">
-            <SettingsIcon className="h-7 w-7 text-aqua-glow" />
-            Settings
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--admin-text)] flex items-center gap-2.5">
+            <SettingsIcon className="h-6 w-6 text-[var(--admin-accent-text)]" />
+            Pengaturan
           </h1>
-          <p className="text-white/60 text-sm mt-1">
-            API keys & konfigurasi disimpan di Cloudflare KV — aman dan terenkripsi
+          <p className="text-sm text-[var(--admin-text-secondary)] mt-1">
+            Seluruh API key dan konfigurasi disimpan aman di Cloudflare KV.
           </p>
         </div>
         <button
+          type="button"
           onClick={simpanSemua}
           disabled={saving}
-          className="flex items-center gap-2 rounded-lg gradient-aqua px-4 py-2.5 font-bold text-white shadow-glow hover:opacity-90 transition-opacity disabled:opacity-50"
+          className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
         >
           {saving ? (
             <>
@@ -515,389 +590,525 @@ export default function SettingsPage() {
         </button>
       </div>
 
+      {/* Feedback Alerts */}
       {error && (
-        <div className="flex items-start gap-3 rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-300">
+        <div className="flex items-start gap-3 rounded-xl border border-[var(--admin-danger)] bg-[var(--admin-danger-soft)] p-4 text-sm text-[var(--admin-danger)]">
           <XCircle className="h-5 w-5 shrink-0 mt-0.5" />
           <span>{error}</span>
         </div>
       )}
-
-      {/* ==================== GROQ AI API KEYS ==================== */}
-      <div className="rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl space-y-5">
-        <div className="flex items-center justify-between">
-          <h2 className="font-bold text-white text-base flex items-center gap-2">
-            <Cpu className="h-5 w-5 text-aqua-glow" />
-            Groq AI — API Keys
-          </h2>
-          <button
-            onClick={fetchGroqStatus}
-            disabled={groqLoading}
-            className="flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-bold text-white/70 hover:bg-white/10 transition-all disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${groqLoading ? 'animate-spin' : ''}`} />
-            Refresh Status
-          </button>
+      {globalSavedMsg && (
+        <div className="flex items-start gap-3 rounded-xl border border-[var(--admin-accent)] bg-[var(--admin-accent-soft)] p-4 text-sm text-[var(--admin-accent-text)]">
+          <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" />
+          <span>{globalSavedMsg}</span>
         </div>
+      )}
 
-        <p className="text-xs text-white/50">
-          Dapatkan API Key gratis (14.400 request/hari) di{' '}
-          <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" className="text-aqua-glow hover:underline inline-flex items-center gap-1">
-            console.groq.com/keys <ExternalLink className="h-3 w-3" />
-          </a>
-          . Masukkan hingga 5 key untuk kapasitas lebih besar.
-        </p>
-
-        {/* Quota Status Cards */}
-        {groqStatus && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="rounded-lg border border-white/10 bg-white/5 p-4">
-              <div className="flex items-center gap-2.5">
-                <div className="grid h-8 w-8 place-items-center rounded-lg bg-blue-500/10">
-                  <Key className="h-4 w-4 text-blue-400" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/50">Total Key</p>
-                  <p className="text-base font-semibold text-white">{groqStatus.totalKeys}</p>
-                </div>
-              </div>
-            </div>
-            <div className="rounded-lg border border-white/10 bg-white/5 p-4">
-              <div className="flex items-center gap-2.5">
-                <div className="grid h-8 w-8 place-items-center rounded-lg bg-green-500/10">
-                  <CheckCircle2 className="h-4 w-4 text-green-400" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/50">Tersedia</p>
-                  <p className="text-base font-semibold text-green-400">{groqStatus.available}</p>
-                </div>
-              </div>
-            </div>
-            <div className="rounded-lg border border-white/10 bg-white/5 p-4">
-              <div className="flex items-center gap-2.5">
-                <div className="grid h-8 w-8 place-items-center rounded-lg bg-red-500/10">
-                  <XCircle className="h-4 w-4 text-red-400" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/50">Rate Limited</p>
-                  <p className="text-base font-semibold text-red-400">{groqStatus.rateLimited}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Capacity Bar */}
-        {groqStatus && (
-          <div className="rounded-lg border border-white/10 bg-white/5 p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
-                <Zap className="h-3.5 w-3.5 text-aqua-glow" />
-                Kapasitas
-              </h3>
-              <span className="text-[10px] text-white/50">
-                {groqStatus.available} dari {groqStatus.totalKeys} key aktif ({Math.round((groqStatus.available / Math.max(groqStatus.totalKeys, 1)) * 100)}%)
-              </span>
-            </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
-              <div
-                className="h-full rounded-full transition-all duration-500 gradient-aqua"
-                style={{ width: `${(groqStatus.available / Math.max(groqStatus.totalKeys, 1)) * 100}%` }}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Per-Key Status Table */}
-        {groqStatus && groqStatus.keys.length > 0 && (
-          <div className="rounded-lg border border-white/10 overflow-hidden">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b border-white/10 text-[10px] font-bold uppercase tracking-wider text-white/50">
-                  <th className="px-4 py-2.5 text-left">Key</th>
-                  <th className="px-4 py-2.5 text-left">Status</th>
-                  <th className="px-4 py-2.5 text-right">Sukses</th>
-                  <th className="px-4 py-2.5 text-right">Gagal</th>
-                  <th className="px-4 py-2.5 text-left">Pulih Dalam</th>
-                </tr>
-              </thead>
-              <tbody>
-                {groqStatus.keys.map((keyInfo, i) => (
-                  <tr key={i} className="border-b border-white/5 last:border-0">
-                    <td className="px-4 py-2.5">
-                      <div className="flex items-center gap-1.5">
-                        <Key className="h-3 w-3 text-white/40" />
-                        <span className="font-semibold text-white">{keyInfo.label}</span>
-                        <span className="text-white/40">(...{keyInfo.keySuffix})</span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      {keyInfo.isAvailable ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-green-500/10 px-2 py-0.5 text-[10px] font-bold text-green-400">
-                          <CheckCircle2 className="h-2.5 w-2.5" />
-                          Aktif
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-bold text-red-400">
-                          <XCircle className="h-2.5 w-2.5" />
-                          Limited
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-mono text-green-400">{keyInfo.successCount}</td>
-                    <td className="px-4 py-2.5 text-right font-mono text-red-400">{keyInfo.failCount}</td>
-                    <td className="px-4 py-2.5">
-                      {keyInfo.readyAt ? (
-                        <span className="flex items-center gap-1 text-yellow-400">
-                          <Clock className="h-2.5 w-2.5" />
-                          {formatTimeRemaining(keyInfo.readyAt)}
-                        </span>
-                      ) : (
-                        <span className="text-white/30">—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* Dynamic API Key Management */}
-        <div className="space-y-4 pt-2 border-t border-white/10">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-white/60 flex items-center gap-1.5">
-              <Key className="h-3.5 w-3.5" />
-              Kelola API Key ({groqKeys.length} terdaftar)
-            </h3>
-          </div>
-
-          {/* Action message */}
-          {keyActionMsg && (
-            <div className={`flex items-start gap-3 rounded-lg p-3 text-xs ${
-              keyActionMsg.type === 'success'
-                ? 'border border-green-400/30 bg-green-500/10 text-green-300'
-                : 'border border-red-400/30 bg-red-500/10 text-red-300'
-            }`}>
-              {keyActionMsg.type === 'success'
-                ? <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
-                : <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-              }
-              <span>{keyActionMsg.text}</span>
-            </div>
-          )}
-
-          {/* Existing keys list */}
-          {groqKeys.length > 0 && (
-            <div className="space-y-2">
-              {groqKeys.map((gk) => (
-                <div
-                  key={gk.label}
-                  className="flex items-center justify-between rounded-lg border border-white/10 bg-white/5 px-4 py-3"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="grid h-8 w-8 place-items-center rounded-lg bg-aqua-glow/10">
-                      <Key className="h-4 w-4 text-aqua-glow" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold text-white">{gk.label}</p>
-                      <p className="text-[10px] text-white/40 font-mono">...{gk.keySuffix}</p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => hapusGroqKey(gk.label)}
-                    disabled={deletingKey === gk.label}
-                    className="flex items-center gap-1.5 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-1.5 text-xs font-bold text-red-300 hover:bg-red-500/20 transition-all disabled:opacity-50"
-                  >
-                    {deletingKey === gk.label ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-3.5 w-3.5" />
-                    )}
-                    Hapus
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Add new key */}
-          <div className="rounded-lg border border-dashed border-white/20 bg-white/[0.02] p-4 space-y-3">
-            <label className="block text-xs font-bold text-white/60">
-              Tambah API Key Baru
-            </label>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <input
-                  type={show['new_groq_key'] ? 'text' : 'password'}
-                  value={newKeyValue}
-                  onChange={(e) => setNewKeyValue(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') tambahGroqKey() }}
-                  placeholder="gsk_xxxxxxxxxxxxxxxxxxxx"
-                  className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 pr-10 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShow((prev) => ({ ...prev, 'new_groq_key': !prev['new_groq_key'] }))}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/70 transition-colors"
-                >
-                  {show['new_groq_key'] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              <button
-                onClick={tambahGroqKey}
-                disabled={addingKey || !newKeyValue.trim()}
-                className="flex items-center gap-1.5 rounded-lg gradient-aqua px-4 py-2.5 text-sm font-bold text-white shadow-glow hover:opacity-90 transition-opacity disabled:opacity-50 shrink-0"
-              >
-                {addingKey ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Plus className="h-4 w-4" />
-                )}
-                Tambah
-              </button>
-            </div>
-            <p className="text-[10px] text-white/40">
-              Dapatkan API Key gratis di{' '}
-              <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" className="text-aqua-glow hover:underline">
-                console.groq.com/keys
-              </a>
-              {' '}— maksimal 10 key. Setiap key = ~14.400 request/hari.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* ==================== AI IMAGE GENERATOR & ROUTER ==================== */}
-      <div className="rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h2 className="font-bold text-white text-base flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-aqua-glow" />
-              AI Image Generator &amp; Router
-            </h2>
-            <p className="text-xs text-white/50 mt-1">
-              Atur router visual AI eksternal (misal: 9Router, Cloudflare AI Gateway) atau gunakan Cloudflare Workers AI langsung.
-            </p>
-          </div>
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+      {/* Navigasi Tab Pengaturan */}
+      <div className="admin-card p-1.5 flex flex-wrap gap-1">
+        {TABS.map((t) => {
+          const Icon = t.icon
+          const active = activeTab === t.id
+          return (
             <button
+              key={t.id}
               type="button"
-              onClick={() => {
-                const nextVal = values['IMAGE_ROUTER_ENABLED'] === 'true' ? 'false' : 'true'
-                setValues((prev) => ({ ...prev, IMAGE_ROUTER_ENABLED: nextVal }))
-              }}
-              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
-                values['IMAGE_ROUTER_ENABLED'] === 'true' ? 'bg-aqua-glow' : 'bg-white/20'
+              onClick={() => setActiveTab(t.id)}
+              className={`flex-1 min-w-[150px] inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                active
+                  ? 'bg-[var(--admin-accent)] text-white'
+                  : 'text-[var(--admin-text-secondary)] hover:bg-[var(--admin-surface-hover)] hover:text-[var(--admin-text)]'
               }`}
             >
-              <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-slate-900 transition-transform ${
-                  values['IMAGE_ROUTER_ENABLED'] === 'true' ? 'translate-x-6' : 'translate-x-1'
-                }`}
-              />
+              <Icon className="h-4 w-4 shrink-0" />
+              <span>{t.label}</span>
             </button>
-            <span className="text-xs font-semibold text-white/80">
-              {values['IMAGE_ROUTER_ENABLED'] === 'true' ? (
-                <span className="text-aqua-glow font-bold">Gunakan AI Image Router</span>
-              ) : (
-                <span className="text-white/40">Direct Cloudflare</span>
-              )}
-            </span>
-          </div>
-        </div>
+          )
+        })}
+      </div>
 
-        {/* Info Box */}
-        <div className="rounded-lg border border-white/10 bg-white/[0.03] p-4 text-xs text-white/60 space-y-1">
-          <p>
-            💡 <strong className="text-white">Catatan:</strong> Pengaturan ini <span className="text-aqua-glow font-semibold">khusus untuk pembuatan gambar</span> artikel (visual). Teks artikel tetap dikelola secara terpisah oleh Groq AI (LLaMA 3.3 70B).
-          </p>
-          {values['IMAGE_ROUTER_ENABLED'] !== 'true' && (
-            <p className="text-white/40 text-[11px] pt-1 border-t border-white/5">
-              Saat router dinonaktifkan, generator memakai kredensial Cloudflare Workers AI langsung dari kartu Cloudflare di bawah.
-            </p>
+      {/* ==================== TAB 1: AI & TEKS (GROQ) ==================== */}
+      {activeTab === 'ai' && (
+        <div className="admin-card p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-[var(--admin-text)] flex items-center gap-2">
+                <Cpu className="h-5 w-5 text-[var(--admin-accent-text)]" />
+                Groq AI — API Keys &amp; Kuota
+              </h2>
+              <p className="text-xs text-[var(--admin-text-secondary)] mt-1">
+                Dapatkan API key gratis (14.400 request/hari) di{' '}
+                <a
+                  href="https://console.groq.com/keys"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--admin-accent-text)] font-semibold hover:underline inline-flex items-center gap-1"
+                >
+                  console.groq.com/keys <ExternalLink className="h-3 w-3" />
+                </a>
+                . Mendukung rotasi otomatis hingga 10 key.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={fetchGroqStatus}
+              disabled={groqLoading}
+              className="admin-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold disabled:opacity-50 self-start sm:self-auto"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${groqLoading ? 'animate-spin' : ''}`} />
+              Refresh Status
+            </button>
+          </div>
+
+          {groqStatus && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="admin-card-muted p-4 flex items-center gap-3">
+                <div className="h-9 w-9 rounded-lg bg-[var(--admin-info-soft)] text-[var(--admin-info-text)] flex items-center justify-center">
+                  <Key className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium text-[var(--admin-text-muted)]">Total Key</p>
+                  <p className="text-lg font-bold text-[var(--admin-text)]">{groqStatus.totalKeys}</p>
+                </div>
+              </div>
+              <div className="admin-card-muted p-4 flex items-center gap-3">
+                <div className="h-9 w-9 rounded-lg bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)] flex items-center justify-center">
+                  <CheckCircle2 className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium text-[var(--admin-text-muted)]">Tersedia</p>
+                  <p className="text-lg font-bold text-[var(--admin-accent-text)]">{groqStatus.available}</p>
+                </div>
+              </div>
+              <div className="admin-card-muted p-4 flex items-center gap-3">
+                <div className="h-9 w-9 rounded-lg bg-[var(--admin-danger-soft)] text-[var(--admin-danger)] flex items-center justify-center">
+                  <XCircle className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium text-[var(--admin-text-muted)]">Rate Limited</p>
+                  <p className="text-lg font-bold text-[var(--admin-danger)]">{groqStatus.rateLimited}</p>
+                </div>
+              </div>
+            </div>
           )}
-        </div>
 
-        {/* Router Fields */}
-        <div className="space-y-4">
-          {/* Base URL */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
-                Image Router Base URL
-              </label>
-              {saved['IMAGE_ROUTER_URL'] && (
-                <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
-                  <Check className="h-3.5 w-3.5" />
-                  Tersimpan
+          {groqStatus && (
+            <div className="admin-card-muted p-4 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-[var(--admin-text)] flex items-center gap-1.5">
+                  <Zap className="h-3.5 w-3.5 text-[var(--admin-accent-text)]" />
+                  Kapasitas Pool Key
                 </span>
-              )}
+                <span className="text-[var(--admin-text-muted)]">
+                  {groqStatus.available} dari {groqStatus.totalKeys} key aktif (
+                  {Math.round((groqStatus.available / Math.max(groqStatus.totalKeys, 1)) * 100)}%)
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--admin-border)]">
+                <div
+                  className="h-full rounded-full bg-[var(--admin-accent)] transition-all duration-300"
+                  style={{ width: `${(groqStatus.available / Math.max(groqStatus.totalKeys, 1)) * 100}%` }}
+                />
+              </div>
             </div>
-            <input
-              type="text"
-              value={values['IMAGE_ROUTER_URL'] || ''}
-              onChange={(e) => setValues((prev) => ({ ...prev, IMAGE_ROUTER_URL: e.target.value }))}
-              placeholder="https://ai.aplesi.my.id/v1"
-              className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
-            />
-            <p className="text-xs text-white/50 mt-1.5">
-              URL endpoint proxy router (misal: 9Router, Cloudflare AI Gateway, LiteLLM). Default placeholder: <code className="text-white/70">https://ai.aplesi.my.id/v1</code>
-            </p>
-          </div>
+          )}
 
-          {/* API Key */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
-                Image Router API Key
-              </label>
-              {saved['IMAGE_ROUTER_KEY'] && (
-                <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
-                  <Check className="h-3.5 w-3.5" />
-                  Tersimpan
-                </span>
-              )}
+          {groqStatus && groqStatus.keys.length > 0 && (
+            <div className="rounded-lg border border-[var(--admin-border)] overflow-x-auto">
+              <table className="admin-table w-full text-xs">
+                <thead>
+                  <tr>
+                    <th className="px-4 py-2.5 text-left font-semibold text-[var(--admin-text-secondary)]">Key</th>
+                    <th className="px-4 py-2.5 text-left font-semibold text-[var(--admin-text-secondary)]">Status</th>
+                    <th className="px-4 py-2.5 text-right font-semibold text-[var(--admin-text-secondary)]">Sukses</th>
+                    <th className="px-4 py-2.5 text-right font-semibold text-[var(--admin-text-secondary)]">Gagal</th>
+                    <th className="px-4 py-2.5 text-left font-semibold text-[var(--admin-text-secondary)]">Pulih Dalam</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {groqStatus.keys.map((keyInfo, i) => (
+                    <tr key={i}>
+                      <td className="px-4 py-2.5">
+                        <span className="font-semibold text-[var(--admin-text)]">{keyInfo.label}</span>
+                        <span className="text-[var(--admin-text-muted)] ml-1.5 font-mono">(...{keyInfo.keySuffix})</span>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        {keyInfo.isAvailable ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--admin-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--admin-accent-text)]">
+                            Aktif
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--admin-danger-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--admin-danger)]">
+                            Limited
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono text-[var(--admin-accent-text)]">{keyInfo.successCount}</td>
+                      <td className="px-4 py-2.5 text-right font-mono text-[var(--admin-danger)]">{keyInfo.failCount}</td>
+                      <td className="px-4 py-2.5">
+                        {keyInfo.readyAt ? (
+                          <span className="inline-flex items-center gap-1 text-[var(--admin-warning-text)]">
+                            <Clock className="h-3 w-3" />
+                            {formatTimeRemaining(keyInfo.readyAt)}
+                          </span>
+                        ) : (
+                          <span className="text-[var(--admin-text-muted)]">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <div className="relative">
-              <input
-                type={show['IMAGE_ROUTER_KEY'] ? 'text' : 'password'}
-                value={values['IMAGE_ROUTER_KEY'] || ''}
-                onChange={(e) => setValues((prev) => ({ ...prev, IMAGE_ROUTER_KEY: e.target.value }))}
-                placeholder="Bearer token / API Key router"
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 pr-10 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
-              />
-              <button
-                type="button"
-                onClick={() => setShow((prev) => ({ ...prev, IMAGE_ROUTER_KEY: !prev['IMAGE_ROUTER_KEY'] }))}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/70 transition-colors"
+          )}
+
+          {/* Kelola Key */}
+          <div className="space-y-4 pt-4 border-t border-[var(--admin-border)]">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--admin-text-secondary)]">
+              Kelola API Key ({groqKeys.length} terdaftar)
+            </h3>
+
+            {keyActionMsg && (
+              <div
+                className={`flex items-start gap-2.5 rounded-lg p-3 text-xs border ${
+                  keyActionMsg.type === 'success'
+                    ? 'border-[var(--admin-accent)] bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)]'
+                    : 'border-[var(--admin-danger)] bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]'
+                }`}
               >
-                {show['IMAGE_ROUTER_KEY'] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
+                {keyActionMsg.type === 'success' ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                )}
+                <span>{keyActionMsg.text}</span>
+              </div>
+            )}
+
+            {groqKeys.length > 0 && (
+              <div className="space-y-2">
+                {groqKeys.map((gk) => (
+                  <div
+                    key={gk.label}
+                    className="admin-card-muted flex items-center justify-between px-4 py-3"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Key className="h-4 w-4 text-[var(--admin-accent-text)]" />
+                      <div>
+                        <p className="text-sm font-semibold text-[var(--admin-text)]">{gk.label}</p>
+                        <p className="text-xs text-[var(--admin-text-muted)] font-mono">...{gk.keySuffix}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => hapusGroqKey(gk.label)}
+                      disabled={deletingKey === gk.label}
+                      className="admin-btn-danger inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                    >
+                      {deletingKey === gk.label ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" />
+                      )}
+                      Hapus
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="rounded-lg border border-dashed border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] p-4 space-y-3">
+              <label className="block text-xs font-semibold text-[var(--admin-text-secondary)]">
+                Tambah API Key Baru
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <input
+                    type={show['new_groq_key'] ? 'text' : 'password'}
+                    value={newKeyValue}
+                    onChange={(e) => setNewKeyValue(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') tambahGroqKey()
+                    }}
+                    placeholder="gsk_xxxxxxxxxxxxxxxxxxxx"
+                    className="admin-input w-full pr-10 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShow((prev) => ({ ...prev, new_groq_key: !prev['new_groq_key'] }))}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                  >
+                    {show['new_groq_key'] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={tambahGroqKey}
+                  disabled={addingKey || !newKeyValue.trim()}
+                  className="admin-btn-primary inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm disabled:opacity-50 shrink-0"
+                >
+                  {addingKey ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                  Tambah
+                </button>
+              </div>
             </div>
-            <p className="text-xs text-white/50 mt-1.5">
-              Token autentikasi Bearer untuk router visual. Biarkan kosong jika router lokal tanpa otorisasi.
-            </p>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB 2: MEDIA (CLOUDINARY & IMAGE ROUTER) ==================== */}
+      {activeTab === 'media' && (
+        <div className="space-y-6">
+          {/* Cloudinary Media Storage */}
+          <div className="admin-card p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-[var(--admin-text)] flex items-center gap-2">
+                  <ImageIcon className="h-5 w-5 text-[var(--admin-accent-text)]" />
+                  Cloudinary Media Storage
+                </h2>
+                <p className="text-xs text-[var(--admin-text-secondary)] mt-1">
+                  Penyimpanan CDN untuk gambar artikel (upload foto manual, AI, maupun agen Muse.ai) — langsung aktif instan tanpa rebuild.
+                </p>
+              </div>
+              <a
+                href="https://console.cloudinary.com/settings/api-keys"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--admin-accent-text)] hover:underline shrink-0"
+              >
+                Buka Cloudinary Console <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-[var(--admin-text-secondary)]">
+                    Cloudinary Cloud Name <span className="text-[var(--admin-danger)]">*</span>
+                  </label>
+                  {saved['CLOUDINARY_CLOUD_NAME'] && (
+                    <span className="inline-flex items-center gap-1 text-xs text-[var(--admin-accent-text)] font-semibold">
+                      <Check className="h-3.5 w-3.5" /> Tersimpan
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={values['CLOUDINARY_CLOUD_NAME'] || ''}
+                  onChange={(e) => setValues((prev) => ({ ...prev, CLOUDINARY_CLOUD_NAME: e.target.value }))}
+                  placeholder="cth: dxy123abc"
+                  className="admin-input w-full text-sm"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-[var(--admin-text-secondary)]">
+                    Cloudinary Folder
+                  </label>
+                  {saved['CLOUDINARY_FOLDER'] && (
+                    <span className="inline-flex items-center gap-1 text-xs text-[var(--admin-accent-text)] font-semibold">
+                      <Check className="h-3.5 w-3.5" /> Tersimpan
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={values['CLOUDINARY_FOLDER'] || ''}
+                  onChange={(e) => setValues((prev) => ({ ...prev, CLOUDINARY_FOLDER: e.target.value }))}
+                  placeholder="aplesi/artikel"
+                  className="admin-input w-full text-sm"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-[var(--admin-text-secondary)]">
+                    Cloudinary API Key <span className="text-[var(--admin-danger)]">*</span>
+                  </label>
+                  {saved['CLOUDINARY_API_KEY'] && (
+                    <span className="inline-flex items-center gap-1 text-xs text-[var(--admin-accent-text)] font-semibold">
+                      <Check className="h-3.5 w-3.5" /> Tersimpan
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={values['CLOUDINARY_API_KEY'] || ''}
+                  onChange={(e) => setValues((prev) => ({ ...prev, CLOUDINARY_API_KEY: e.target.value }))}
+                  placeholder="123456789012345"
+                  className="admin-input w-full text-sm"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-[var(--admin-text-secondary)]">
+                    Cloudinary API Secret <span className="text-[var(--admin-danger)]">*</span>
+                  </label>
+                  {saved['CLOUDINARY_API_SECRET'] && (
+                    <span className="inline-flex items-center gap-1 text-xs text-[var(--admin-accent-text)] font-semibold">
+                      <Check className="h-3.5 w-3.5" /> Tersimpan
+                    </span>
+                  )}
+                </div>
+                <div className="relative">
+                  <input
+                    type={show['CLOUDINARY_API_SECRET'] ? 'text' : 'password'}
+                    value={values['CLOUDINARY_API_SECRET'] || ''}
+                    onChange={(e) => setValues((prev) => ({ ...prev, CLOUDINARY_API_SECRET: e.target.value }))}
+                    placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                    className="admin-input w-full pr-10 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShow((prev) => ({ ...prev, CLOUDINARY_API_SECRET: !prev['CLOUDINARY_API_SECRET'] }))
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                  >
+                    {show['CLOUDINARY_API_SECRET'] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-[var(--admin-border)] space-y-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={testCloudinaryConnection}
+                  disabled={testingCloudinary}
+                  className="admin-btn-secondary inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold disabled:opacity-50"
+                >
+                  {testingCloudinary ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Menguji Koneksi...
+                    </>
+                  ) : (
+                    <>
+                      <Zap className="h-4 w-4 text-[var(--admin-accent-text)]" />
+                      Tes Koneksi Cloudinary
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={simpanCloudinary}
+                  disabled={saving}
+                  className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
+                >
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  Simpan Pengaturan Cloudinary
+                </button>
+              </div>
+
+              {cloudinaryTestResult && (
+                <div
+                  className={`rounded-lg border p-3.5 text-xs flex items-start gap-2.5 ${
+                    cloudinaryTestResult.success
+                      ? 'border-[var(--admin-accent)] bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)]'
+                      : 'border-[var(--admin-danger)] bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]'
+                  }`}
+                >
+                  {cloudinaryTestResult.success ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+                  ) : (
+                    <XCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                  )}
+                  <span>{cloudinaryTestResult.message}</span>
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Model Selection */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
+          {/* AI Image Generator & Router */}
+          <div className="admin-card p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-[var(--admin-text)] flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 text-[var(--admin-accent-text)]" />
+                  AI Image Generator &amp; Router
+                </h2>
+                <p className="text-xs text-[var(--admin-text-secondary)] mt-1">
+                  Atur router visual AI eksternal atau gunakan Cloudflare Workers AI langsung.
+                </p>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={values['IMAGE_ROUTER_ENABLED'] === 'true'}
+                  onClick={() => {
+                    const nextVal = values['IMAGE_ROUTER_ENABLED'] === 'true' ? 'false' : 'true'
+                    setValues((prev) => ({ ...prev, IMAGE_ROUTER_ENABLED: nextVal }))
+                  }}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                    values['IMAGE_ROUTER_ENABLED'] === 'true'
+                      ? 'bg-[var(--admin-accent)]'
+                      : 'bg-[var(--admin-border-strong)]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                      values['IMAGE_ROUTER_ENABLED'] === 'true' ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+                <span className="text-xs font-semibold text-[var(--admin-text)]">
+                  {values['IMAGE_ROUTER_ENABLED'] === 'true' ? 'AI Image Router' : 'Direct Cloudflare'}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1.5">
+                  Image Router Base URL
+                </label>
+                <input
+                  type="text"
+                  value={values['IMAGE_ROUTER_URL'] || ''}
+                  onChange={(e) => setValues((prev) => ({ ...prev, IMAGE_ROUTER_URL: e.target.value }))}
+                  placeholder="https://ai.aplesi.my.id/v1"
+                  className="admin-input w-full text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1.5">
+                  Image Router API Key
+                </label>
+                <div className="relative">
+                  <input
+                    type={show['IMAGE_ROUTER_KEY'] ? 'text' : 'password'}
+                    value={values['IMAGE_ROUTER_KEY'] || ''}
+                    onChange={(e) => setValues((prev) => ({ ...prev, IMAGE_ROUTER_KEY: e.target.value }))}
+                    placeholder="Bearer token / API Key router"
+                    className="admin-input w-full pr-10 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShow((prev) => ({ ...prev, IMAGE_ROUTER_KEY: !prev['IMAGE_ROUTER_KEY'] }))}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                  >
+                    {show['IMAGE_ROUTER_KEY'] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-[var(--admin-text-secondary)]">
                 Pilihan Model Gambar
               </label>
-              {saved['IMAGE_ROUTER_MODEL'] && (
-                <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
-                  <Check className="h-3.5 w-3.5" />
-                  Tersimpan
-                </span>
-              )}
-            </div>
-            <div className="space-y-2">
               <select
                 value={
                   isCustomModel
                     ? 'custom'
-                    : (values['IMAGE_ROUTER_MODEL'] || 'ag/gemini-3.1-flash-image-16x9')
+                    : values['IMAGE_ROUTER_MODEL'] || 'ag/gemini-3.1-flash-image-16x9'
                 }
                 onChange={(e) => {
                   const val = e.target.value
@@ -911,24 +1122,14 @@ export default function SettingsPage() {
                     setValues((prev) => ({ ...prev, IMAGE_ROUTER_MODEL: val }))
                   }
                 }}
-                className="w-full rounded-lg border border-white/15 bg-[#121824] px-4 py-2.5 text-sm text-white focus:border-aqua-glow/60 focus:outline-none transition-all"
+                className="admin-input w-full text-sm"
               >
-                <option value="ag/gemini-3.1-flash-image-16x9" className="bg-navy-deep text-white">
-                  Google Gemini 3.1 Flash Image 16:9 (ag/gemini-3.1-flash-image-16x9) — Banner Lanskap (Rekomendasi Utama)
-                </option>
-                <option value="ag/gemini-3.1-flash-image" className="bg-navy-deep text-white">
-                  Google Gemini 3.1 Flash Image (ag/gemini-3.1-flash-image) — Antigravity 24/7 (Kotak 1:1)
-                </option>
-                <option value="@cf/black-forest-labs/flux-1-schnell" className="bg-navy-deep text-white">
-                  FLUX-1 Schnell (@cf/black-forest-labs/flux-1-schnell) — Fallback Cloudflare Workers AI
-                </option>
-                <option value="@cf/leonardoai/phoenix-1.0" className="bg-navy-deep text-white">
-                  Leonardo Phoenix (@cf/leonardoai/phoenix-1.0) — Fotografi Sinematik Realistis
-                </option>
-                <option value="@cf/stabilityai/stable-diffusion-xl-base-1.0" className="bg-navy-deep text-white">
-                  SDXL Base (@cf/stabilityai/stable-diffusion-xl-base-1.0) — Stable Diffusion XL
-                </option>
-                <option value="custom" className="bg-navy-deep text-white">Model Kustom Lainnya...</option>
+                <option value="ag/gemini-3.1-flash-image-16x9">Google Gemini 3.1 Flash Image 16:9 (Rekomendasi)</option>
+                <option value="ag/gemini-3.1-flash-image">Google Gemini 3.1 Flash Image (Kotak 1:1)</option>
+                <option value="@cf/black-forest-labs/flux-1-schnell">FLUX-1 Schnell (Cloudflare Workers AI)</option>
+                <option value="@cf/leonardoai/phoenix-1.0">Leonardo Phoenix (Fotografi Realistis)</option>
+                <option value="@cf/stabilityai/stable-diffusion-xl-base-1.0">SDXL Base (Stable Diffusion XL)</option>
+                <option value="custom">Model Kustom Lainnya...</option>
               </select>
 
               {isCustomModel && (
@@ -936,779 +1137,494 @@ export default function SettingsPage() {
                   type="text"
                   value={values['IMAGE_ROUTER_MODEL'] || ''}
                   onChange={(e) => setValues((prev) => ({ ...prev, IMAGE_ROUTER_MODEL: e.target.value }))}
-                  placeholder="Masukkan nama model kustom (misal: lucid-origin, dall-e-3, dll)"
-                  className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                  placeholder="Masukkan nama model kustom..."
+                  className="admin-input w-full text-sm"
                 />
               )}
             </div>
-            <p className="text-xs text-white/50 mt-1.5">
-              Model visual yang digunakan untuk generate gambar artikel. Default: <code className="text-white/70">ag/gemini-3.1-flash-image-16x9</code> (Google Antigravity)
-            </p>
-          </div>
 
-          {/* Action & Test Area */}
-          <div className="pt-2 border-t border-white/10">
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={testImageGeneration}
-                disabled={testingImage}
-                className="flex items-center gap-2 rounded-lg border border-aqua-glow/30 bg-aqua-glow/10 px-4 py-2 text-sm font-bold text-aqua-glow hover:bg-aqua-glow/20 transition-all disabled:opacity-50"
-              >
-                {testingImage ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Menguji Generate Gambar...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-4 w-4" />
-                    Uji Generate Gambar
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={async () => {
-                  setSaving(true)
-                  try {
-                    const res = await fetch('/api/settings', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        IMAGE_ROUTER_ENABLED: values['IMAGE_ROUTER_ENABLED'] || 'false',
-                        IMAGE_ROUTER_URL: values['IMAGE_ROUTER_URL'] || '',
-                        IMAGE_ROUTER_KEY: values['IMAGE_ROUTER_KEY'] || '',
-                        IMAGE_ROUTER_MODEL: values['IMAGE_ROUTER_MODEL'] || 'ag/gemini-3.1-flash-image-16x9',
-                      }),
-                    })
-                    const data = await res.json()
-                    if (!data.success) throw new Error(data.error)
-                    setSaved((prev) => ({
-                      ...prev,
-                      IMAGE_ROUTER_ENABLED: true,
-                      IMAGE_ROUTER_URL: true,
-                      IMAGE_ROUTER_KEY: true,
-                      IMAGE_ROUTER_MODEL: true,
-                    }))
-                    setTimeout(() => {
-                      setSaved((prev) => {
-                        const copy = { ...prev }
-                        delete copy.IMAGE_ROUTER_ENABLED
-                        delete copy.IMAGE_ROUTER_URL
-                        delete copy.IMAGE_ROUTER_KEY
-                        delete copy.IMAGE_ROUTER_MODEL
-                        return copy
-                      })
-                    }, 3000)
-                  } catch (err: unknown) {
-                    setError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan router')
-                  } finally {
-                    setSaving(false)
-                  }
-                }}
-                disabled={saving}
-                className="flex items-center gap-2 rounded-lg border border-white/20 bg-white/5 px-4 py-2 text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white transition-all disabled:opacity-50"
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Menyimpan...
-                  </>
-                ) : (
-                  <>
-                    <Save className="h-4 w-4" />
-                    Simpan Pengaturan Router
-                  </>
-                )}
-              </button>
-
-              <Link
-                href="/admin/ai-accounts"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#38bdf8]/70 bg-[#0e2a47] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#163d66] transition"
-              >
-                <Key className="w-3.5 h-3.5 text-aqua-glow" />
-                Kelola Akun Google AI (OAuth &amp; Kuota)
-              </Link>
-
-              <span className="text-[11px] text-white/40">
-                Uji koneksi router/Cloudflare dan tampilkan latency serta preview gambar sampel
-              </span>
-            </div>
-
-            {/* Test Result Feedback */}
-            {imageTestResult && (
-              <div className={`mt-4 rounded-xl border p-4 text-xs transition-all ${
-                imageTestResult.success
-                  ? 'border-green-400/30 bg-green-500/10 text-green-300'
-                  : 'border-red-400/30 bg-red-500/10 text-red-300'
-              }`}>
-                <div className="flex items-start gap-3">
-                  {imageTestResult.success ? (
-                    <CheckCircle2 className="h-5 w-5 shrink-0 text-green-400 mt-0.5" />
-                  ) : (
-                    <XCircle className="h-5 w-5 shrink-0 text-red-400 mt-0.5" />
-                  )}
-                  <div className="space-y-2 flex-1">
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <span className="font-semibold text-sm">
-                        {imageTestResult.success ? 'Koneksi Berhasil!' : 'Koneksi Gagal'}
-                      </span>
-                      {imageTestResult.latencyMs !== undefined && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-mono text-white/80">
-                          <Zap className="h-3 w-3 text-aqua-glow" />
-                          {imageTestResult.latencyMs} ms
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs opacity-90">{imageTestResult.message}</p>
-
-                    {/* Image Preview Thumbnail */}
-                    {imageTestResult.previewUrl && (
-                      <div className="pt-2">
-                        <p className="text-[10px] uppercase font-bold text-white/50 mb-1.5">Hasil Gambar Preview:</p>
-                        <img
-                          src={imageTestResult.previewUrl}
-                          alt="Preview hasil generate"
-                          className="h-36 w-36 object-cover rounded-lg border border-white/20 shadow-md"
-                        />
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* ==================== CLOUDINARY MEDIA STORAGE ==================== */}
-      <div className="rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div>
-            <h2 className="font-bold text-white text-base flex items-center gap-2">
-              <ImageIcon className="h-5 w-5 text-aqua-glow" />
-              Cloudinary Media Storage
-            </h2>
-            <p className="text-xs text-white/50 mt-1">
-              Penyimpanan CDN untuk gambar artikel (upload foto manual maupun hasil generate AI) — langsung aktif secara instan tanpa rebuild.
-            </p>
-          </div>
-          <a
-            href="https://console.cloudinary.com/settings/api-keys"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-aqua-glow hover:underline shrink-0"
-          >
-            Buka Cloudinary Console <ExternalLink className="h-3 w-3" />
-          </a>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Cloud Name */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
-                Cloudinary Cloud Name <span className="text-red-300 ml-1">*</span>
-              </label>
-              {saved['CLOUDINARY_CLOUD_NAME'] && (
-                <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
-                  <Check className="h-3.5 w-3.5" /> Tersimpan
-                </span>
-              )}
-            </div>
-            <input
-              type="text"
-              value={values['CLOUDINARY_CLOUD_NAME'] || ''}
-              onChange={(e) => setValues((prev) => ({ ...prev, CLOUDINARY_CLOUD_NAME: e.target.value }))}
-              placeholder="cth: dxy123abc"
-              className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
-            />
-          </div>
-
-          {/* Folder */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
-                Cloudinary Folder
-              </label>
-              {saved['CLOUDINARY_FOLDER'] && (
-                <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
-                  <Check className="h-3.5 w-3.5" /> Tersimpan
-                </span>
-              )}
-            </div>
-            <input
-              type="text"
-              value={values['CLOUDINARY_FOLDER'] || ''}
-              onChange={(e) => setValues((prev) => ({ ...prev, CLOUDINARY_FOLDER: e.target.value }))}
-              placeholder="aplesi/artikel"
-              className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
-            />
-          </div>
-
-          {/* API Key */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
-                Cloudinary API Key <span className="text-red-300 ml-1">*</span>
-              </label>
-              {saved['CLOUDINARY_API_KEY'] && (
-                <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
-                  <Check className="h-3.5 w-3.5" /> Tersimpan
-                </span>
-              )}
-            </div>
-            <input
-              type="text"
-              value={values['CLOUDINARY_API_KEY'] || ''}
-              onChange={(e) => setValues((prev) => ({ ...prev, CLOUDINARY_API_KEY: e.target.value }))}
-              placeholder="123456789012345"
-              className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
-            />
-          </div>
-
-          {/* API Secret */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
-                Cloudinary API Secret <span className="text-red-300 ml-1">*</span>
-              </label>
-              {saved['CLOUDINARY_API_SECRET'] && (
-                <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
-                  <Check className="h-3.5 w-3.5" /> Tersimpan
-                </span>
-              )}
-            </div>
-            <div className="relative">
-              <input
-                type={show['CLOUDINARY_API_SECRET'] ? 'text' : 'password'}
-                value={values['CLOUDINARY_API_SECRET'] || ''}
-                onChange={(e) => setValues((prev) => ({ ...prev, CLOUDINARY_API_SECRET: e.target.value }))}
-                placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 pr-10 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  setShow((prev) => ({ ...prev, CLOUDINARY_API_SECRET: !prev['CLOUDINARY_API_SECRET'] }))
-                }
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/70 transition-colors"
-              >
-                {show['CLOUDINARY_API_SECRET'] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="pt-2 border-t border-white/10 space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={testCloudinaryConnection}
-              disabled={testingCloudinary}
-              className="flex items-center gap-2 rounded-lg border border-aqua-glow/30 bg-aqua-glow/10 px-4 py-2 text-sm font-bold text-aqua-glow hover:bg-aqua-glow/20 transition-all disabled:opacity-50"
-            >
-              {testingCloudinary ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Menguji Koneksi Cloudinary...
-                </>
-              ) : (
-                <>
-                  <Zap className="h-4 w-4" />
-                  Tes Koneksi Cloudinary
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={simpanCloudinary}
-              disabled={saving}
-              className="flex items-center gap-2 rounded-lg border border-white/20 bg-white/5 px-4 py-2 text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white transition-all disabled:opacity-50"
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Menyimpan...
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4" />
-                  Simpan Pengaturan Cloudinary
-                </>
-              )}
-            </button>
-          </div>
-
-          {cloudinaryTestResult && (
-            <div
-              className={`rounded-xl border p-3.5 text-xs flex items-start gap-2.5 ${
-                cloudinaryTestResult.success
-                  ? 'border-green-400/30 bg-green-500/10 text-green-300'
-                  : 'border-red-400/30 bg-red-500/10 text-red-300'
-              }`}
-            >
-              {cloudinaryTestResult.success ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-green-400 mt-0.5" />
-              ) : (
-                <XCircle className="h-4 w-4 shrink-0 text-red-400 mt-0.5" />
-              )}
-              <span>{cloudinaryTestResult.message}</span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ==================== INTEGRASI AGEN MUSE.AI (MCP & REST API) ==================== */}
-      <div className="rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div>
-            <h2 className="font-bold text-white text-base flex items-center gap-2">
-              <Bot className="h-5 w-5 text-aqua-glow" />
-              Integrasi Agen Muse.ai (MCP &amp; REST API)
-            </h2>
-            <p className="text-xs text-white/50 mt-1">
-              Hubungkan agen Muse.ai secara aman ke portal APLESI melalui protokol MCP Streamable HTTP, REST API v1, dan Webhook HMAC-SHA256.
-            </p>
-          </div>
-          {values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1 text-[11px] font-bold text-amber-300 self-start sm:self-auto shrink-0">
-              <AlertTriangle className="h-3.5 w-3.5" />
-              Auto-Publish Aktif
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-300 self-start sm:self-auto shrink-0">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Draft-Only &amp; AdSense-Safe
-            </span>
-          )}
-        </div>
-
-        {/* Catatan Keamanan Editorial & AdSense */}
-        <div className="rounded-lg border border-aqua-glow/20 bg-aqua-glow/5 p-4 text-xs text-white/75 space-y-1.5 leading-relaxed">
-          <p className="font-semibold text-white">Pagar Keamanan Google AdSense &amp; Editorial:</p>
-          <ul className="list-disc list-inside space-y-1 text-white/70">
-            <li>
-              Semua artikel dari agen <strong className="text-white">muse.ai</strong> dikunci sebagai{' '}
-              <strong className="text-amber-300">Draft</strong> di <code className="bg-white/10 px-1 rounded">/admin/artikel</code>{' '}
-              (tidak pernah auto-publish tanpa tinjauan editor manusia).
-            </li>
-            <li>
-              Wajib lolos <em>quality gate</em> otomatis (<strong className="text-white">minimal 800 kata</strong> &amp; skor mutu{' '}
-              <strong className="text-white">≥ 80</strong>) serta kategori valid APLESI.
-            </li>
-            <li>
-              Gambar ilustrasi yang dihasilkan agen otomatis diunggah dan disimpan ke{' '}
-              <strong className="text-white">Cloudinary</strong>.
-            </li>
-          </ul>
-        </div>
-
-        {/* 3 Field Kredensial & Batas Kuota */}
-        <div className="space-y-4">
-          {/* MUSE_AGENT_API_KEY */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
-                Muse Agent API Key <code className="lowercase font-normal text-white/40 ml-1">(MUSE_AGENT_API_KEY)</code>
-              </label>
-              {saved['MUSE_AGENT_API_KEY'] && (
-                <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
-                  <Check className="h-3.5 w-3.5" /> Tersimpan
-                </span>
-              )}
-            </div>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <div className="relative flex-1">
-                <input
-                  type={show['MUSE_AGENT_API_KEY'] ? 'text' : 'password'}
-                  value={values['MUSE_AGENT_API_KEY'] || ''}
-                  onChange={(e) => setValues((prev) => ({ ...prev, MUSE_AGENT_API_KEY: e.target.value }))}
-                  placeholder="apl_agent_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                  className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 pr-10 font-mono text-xs text-white placeholder:text-white/35 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
-                />
+            <div className="pt-4 border-t border-[var(--admin-border)] space-y-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() =>
-                    setShow((prev) => ({ ...prev, MUSE_AGENT_API_KEY: !prev['MUSE_AGENT_API_KEY'] }))
-                  }
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/70 transition-colors"
-                  title="Tampilkan atau sembunyikan API Key"
+                  onClick={testImageGeneration}
+                  disabled={testingImage}
+                  className="admin-btn-secondary inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold disabled:opacity-50"
                 >
-                  {show['MUSE_AGENT_API_KEY'] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextKey = generateSecureToken('apl_agent_')
-                    setValues((prev) => ({ ...prev, MUSE_AGENT_API_KEY: nextKey }))
-                    setShow((prev) => ({ ...prev, MUSE_AGENT_API_KEY: true }))
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-aqua-glow/30 bg-aqua-glow/10 px-3.5 py-2.5 text-xs font-bold text-aqua-glow hover:bg-aqua-glow/20 transition-colors"
-                >
-                  <Key className="h-3.5 w-3.5" />
-                  Generate Key
-                </button>
-                <button
-                  type="button"
-                  onClick={() => copyToClipboard('MUSE_AGENT_API_KEY', values['MUSE_AGENT_API_KEY'] || '')}
-                  disabled={!values['MUSE_AGENT_API_KEY']}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-semibold text-white/80 hover:bg-white/10 transition-colors disabled:opacity-40"
-                >
-                  {copiedField === 'MUSE_AGENT_API_KEY' ? (
+                  {testingImage ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" />
-                      Disalin
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Menguji...
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5" />
-                      Salin
+                      <Sparkles className="h-4 w-4 text-[var(--admin-accent-text)]" />
+                      Uji Generate Gambar
                     </>
                   )}
                 </button>
-              </div>
-            </div>
-            <p className="text-xs text-white/50 mt-1.5">
-              Token Bearer scoped (read artikel/kategori, buat draft, generate gambar Cloudinary — tanpa izin publish langsung).
-            </p>
-          </div>
-
-          {/* MUSE_WEBHOOK_SECRET */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
-                Muse Webhook Secret <code className="lowercase font-normal text-white/40 ml-1">(MUSE_WEBHOOK_SECRET)</code>
-              </label>
-              {saved['MUSE_WEBHOOK_SECRET'] && (
-                <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
-                  <Check className="h-3.5 w-3.5" /> Tersimpan
-                </span>
-              )}
-            </div>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <div className="relative flex-1">
-                <input
-                  type={show['MUSE_WEBHOOK_SECRET'] ? 'text' : 'password'}
-                  value={values['MUSE_WEBHOOK_SECRET'] || ''}
-                  onChange={(e) => setValues((prev) => ({ ...prev, MUSE_WEBHOOK_SECRET: e.target.value }))}
-                  placeholder="apl_whsec_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                  className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 pr-10 font-mono text-xs text-white placeholder:text-white/35 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
-                />
                 <button
                   type="button"
-                  onClick={() =>
-                    setShow((prev) => ({ ...prev, MUSE_WEBHOOK_SECRET: !prev['MUSE_WEBHOOK_SECRET'] }))
-                  }
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/70 transition-colors"
-                  title="Tampilkan atau sembunyikan Webhook Secret"
+                  onClick={simpanImageRouter}
+                  disabled={saving}
+                  className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
                 >
-                  {show['MUSE_WEBHOOK_SECRET'] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  Simpan Pengaturan Router
                 </button>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextSecret = generateSecureToken('apl_whsec_')
-                    setValues((prev) => ({ ...prev, MUSE_WEBHOOK_SECRET: nextSecret }))
-                    setShow((prev) => ({ ...prev, MUSE_WEBHOOK_SECRET: true }))
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-aqua-glow/30 bg-aqua-glow/10 px-3.5 py-2.5 text-xs font-bold text-aqua-glow hover:bg-aqua-glow/20 transition-colors"
+                <Link
+                  href="/admin/ai-accounts"
+                  className="admin-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
                 >
-                  <Key className="h-3.5 w-3.5" />
-                  Generate Secret
-                </button>
-                <button
-                  type="button"
-                  onClick={() => copyToClipboard('MUSE_WEBHOOK_SECRET', values['MUSE_WEBHOOK_SECRET'] || '')}
-                  disabled={!values['MUSE_WEBHOOK_SECRET']}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-semibold text-white/80 hover:bg-white/10 transition-colors disabled:opacity-40"
-                >
-                  {copiedField === 'MUSE_WEBHOOK_SECRET' ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" />
-                      Disalin
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      Salin
-                    </>
-                  )}
-                </button>
+                  <Key className="h-3.5 w-3.5 text-[var(--admin-accent-text)]" />
+                  Kelola Akun Google AI
+                </Link>
               </div>
-            </div>
-            <p className="text-xs text-white/50 mt-1.5">
-              Secret untuk verifikasi tanda tangan HMAC-SHA256 &amp; proteksi replay pada endpoint webhook.
-            </p>
-          </div>
 
-          {/* AGENT_DAILY_DRAFT_LIMIT */}
-          <div className="max-w-xs">
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
-                Batas Draft Harian Agen
-              </label>
-              {saved['AGENT_DAILY_DRAFT_LIMIT'] && (
-                <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
-                  <Check className="h-3.5 w-3.5" /> Tersimpan
-                </span>
-              )}
-            </div>
-            <input
-              type="number"
-              min={1}
-              max={20}
-              value={values['AGENT_DAILY_DRAFT_LIMIT'] ?? '3'}
-              onChange={(e) => setValues((prev) => ({ ...prev, AGENT_DAILY_DRAFT_LIMIT: e.target.value }))}
-              placeholder="3"
-              className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
-            />
-            <p className="text-xs text-white/50 mt-1.5">
-              Default <strong>3</strong> draft/hari demi menjaga kualitas konten &amp; keamanan Google AdSense.
-            </p>
-          </div>
-
-          {/* AGENT_ALLOW_AUTO_PUBLISH Toggle Switch */}
-          <div className="rounded-xl border border-white/10 bg-black/20 p-4 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-white/80">
-                    Izinkan Agen Auto-Publish
-                  </span>
-                  <code className="text-[10px] font-mono text-white/40">(AGENT_ALLOW_AUTO_PUBLISH)</code>
-                  {saved['AGENT_ALLOW_AUTO_PUBLISH'] && (
-                    <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
-                      <Check className="h-3.5 w-3.5" /> Tersimpan
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-white/55 mt-1">
-                  Kontrol apakah Jon (muse.ai) hanya boleh membuat Draft (default OFF) atau diizinkan langsung menerbitkan artikel yang lolos quality gate.
-                </p>
-              </div>
-              <div className="flex items-center gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true'}
-                  aria-label="Toggle Izinkan Agen Auto-Publish"
-                  onClick={() => {
-                    const nextVal = values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? 'false' : 'true'
-                    setValues((prev) => ({ ...prev, AGENT_ALLOW_AUTO_PUBLISH: nextVal }))
-                  }}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
-                    values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? 'bg-amber-400' : 'bg-white/20'
+              {imageTestResult && (
+                <div
+                  className={`rounded-lg border p-4 text-xs space-y-2 ${
+                    imageTestResult.success
+                      ? 'border-[var(--admin-accent)] bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)]'
+                      : 'border-[var(--admin-danger)] bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]'
                   }`}
                 >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-slate-900 transition-transform ${
-                      values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? 'translate-x-6' : 'translate-x-1'
-                    }`}
-                  />
-                </button>
-                <span className="text-xs font-bold min-w-[32px]">
-                  {values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? (
-                    <span className="text-amber-300">ON</span>
-                  ) : (
-                    <span className="text-emerald-300">OFF</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold">
+                      {imageTestResult.success ? 'Koneksi Berhasil!' : 'Koneksi Gagal'}
+                    </span>
+                    {imageTestResult.latencyMs !== undefined && (
+                      <span className="font-mono text-[11px]">{imageTestResult.latencyMs} ms</span>
+                    )}
+                  </div>
+                  <p>{imageTestResult.message}</p>
+                  {imageTestResult.previewUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={imageTestResult.previewUrl}
+                      alt="Preview hasil generate"
+                      className="h-36 w-36 object-cover rounded-lg border border-[var(--admin-border)] mt-2"
+                    />
                   )}
-                </span>
-              </div>
-            </div>
-
-            {values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? (
-              <div className="flex items-start gap-2.5 rounded-lg border border-amber-400/35 bg-amber-500/10 p-3 text-xs text-amber-200 leading-relaxed">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300 mt-0.5" />
-                <span>
-                  <strong className="text-amber-100">Auto-Publish Aktif</strong> — Jon boleh langsung menayangkan artikel yang lolos quality gate (≥ 800 kata &amp; skor ≥ 80). Disarankan nyalakan hanya setelah Google AdSense disetujui.
-                </span>
-              </div>
-            ) : (
-              <div className="flex items-start gap-2.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-3 text-xs text-emerald-200 leading-relaxed">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300 mt-0.5" />
-                <span>
-                  <strong className="text-emerald-100">Mode Draft-Only (Aman untuk Review AdSense)</strong> — semua artikel Jon masuk Draft di{' '}
-                  <code className="bg-white/10 px-1 rounded">/admin/artikel</code>.
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Tombol Simpan Khusus Muse.ai */}
-        <div className="pt-2 border-t border-white/10">
-          <button
-            type="button"
-            onClick={simpanMuseAgent}
-            disabled={saving}
-            className="inline-flex items-center gap-2 rounded-lg gradient-aqua px-4 py-2 text-sm font-bold text-white shadow-glow hover:opacity-90 transition-opacity disabled:opacity-50"
-          >
-            {saving ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Menyimpan...
-              </>
-            ) : (
-              <>
-                <Save className="h-4 w-4" />
-                Simpan Pengaturan Agen Muse.ai
-              </>
-            )}
-          </button>
-        </div>
-
-        {/* Endpoint Siap Pakai */}
-        <div className="rounded-xl border border-white/10 bg-black/20 p-4 space-y-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-white/70">
-            Endpoint Siap Pakai
-          </h3>
-          <div className="space-y-2.5">
-            {(
-              [
-                {
-                  id: 'ep_mcp',
-                  label: 'MCP Streamable HTTP',
-                  url: 'https://aplesi.my.id/api/agent/mcp',
-                },
-                {
-                  id: 'ep_rest',
-                  label: 'REST API v1',
-                  url: 'https://aplesi.my.id/api/agent/v1',
-                },
-                {
-                  id: 'ep_webhook',
-                  label: 'Webhook Receiver (HMAC-SHA256)',
-                  url: 'https://aplesi.my.id/api/webhooks',
-                },
-              ] as const
-            ).map((ep) => (
-              <div
-                key={ep.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3.5 py-2.5"
-              >
-                <div className="min-w-0">
-                  <div className="text-[11px] font-bold text-white/70">{ep.label}</div>
-                  <code className="text-xs font-mono text-aqua-glow break-all">{ep.url}</code>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => copyToClipboard(ep.id, ep.url)}
-                  className="inline-flex items-center gap-1.5 self-start sm:self-center shrink-0 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/10 transition-colors"
-                >
-                  {copiedField === ep.id ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" />
-                      Disalin
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      Salin
-                    </>
-                  )}
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* ==================== OTHER SETTINGS ==================== */}
-      {SETTINGS.map((grup) => {
-        const Icon = grup.icon
-        return (
-          <div key={grup.grup} className="rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl space-y-4">
-            <div>
-              <h2 className="font-bold text-white text-base flex items-center gap-2">
-                <Icon className="h-5 w-5 text-aqua-glow" />
-                {grup.grup}
-              </h2>
-              {grup.deskripsi && (
-                <p className="text-xs text-white/55 mt-1.5 leading-relaxed">{grup.deskripsi}</p>
               )}
             </div>
-            <div className="space-y-4">
-              {grup.fields.map((field) => (
-                <div key={field.key}>
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
-                      {field.label}
-                      {field.required && <span className="text-red-300 ml-1">*</span>}
-                    </label>
-                    {saved[field.key] && (
-                      <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
-                        <Check className="h-3.5 w-3.5" />
-                        Tersimpan
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB 3: AGEN MUSE.AI ==================== */}
+      {activeTab === 'muse' && (
+        <div className="admin-card p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-[var(--admin-text)] flex items-center gap-2">
+                <Bot className="h-5 w-5 text-[var(--admin-accent-text)]" />
+                Integrasi Agen Muse.ai (MCP &amp; REST API)
+              </h2>
+              <p className="text-xs text-[var(--admin-text-secondary)] mt-1">
+                Hubungkan agen Muse.ai secara aman ke portal APLESI melalui MCP Streamable HTTP, REST API v1, dan Webhook HMAC-SHA256.
+              </p>
+            </div>
+            {values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--admin-warning-soft)] px-3 py-1 text-xs font-semibold text-[var(--admin-warning-text)] self-start sm:self-auto shrink-0">
+                <AlertTriangle className="h-3.5 w-3.5" />
+                Auto-Publish Aktif
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--admin-accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--admin-accent-text)] self-start sm:self-auto shrink-0">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Draft-Only &amp; AdSense-Safe
+              </span>
+            )}
+          </div>
+
+          <div className="admin-card-muted p-4 text-xs text-[var(--admin-text-secondary)] space-y-1.5 leading-relaxed">
+            <p className="font-semibold text-[var(--admin-text)]">Pagar Keamanan Google AdSense &amp; Editorial:</p>
+            <ul className="list-disc list-inside space-y-1">
+              <li>
+                Default seluruh artikel dari agen <strong className="text-[var(--admin-text)]">muse.ai</strong> masuk sebagai{' '}
+                <strong className="text-[var(--admin-warning-text)]">Draft</strong> di{' '}
+                <code className="px-1 rounded bg-[var(--admin-surface)] border border-[var(--admin-border)]">/admin/artikel</code>.
+              </li>
+              <li>
+                Wajib lolos <em>quality gate</em> otomatis (<strong className="text-[var(--admin-text)]">minimal 800 kata</strong> &amp; skor mutu{' '}
+                <strong className="text-[var(--admin-text)]">≥ 80</strong>) serta kategori valid APLESI.
+              </li>
+              <li>
+                Gambar ilustrasi agen otomatis diunggah dan disimpan ke <strong className="text-[var(--admin-text)]">Cloudinary</strong>.
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-4">
+            {/* MUSE_AGENT_API_KEY */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-semibold text-[var(--admin-text-secondary)]">
+                  Muse Agent API Key <code className="font-normal text-[var(--admin-text-muted)] ml-1">(MUSE_AGENT_API_KEY)</code>
+                </label>
+                {saved['MUSE_AGENT_API_KEY'] && (
+                  <span className="inline-flex items-center gap-1 text-xs text-[var(--admin-accent-text)] font-semibold">
+                    <Check className="h-3.5 w-3.5" /> Tersimpan
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <input
+                    type={show['MUSE_AGENT_API_KEY'] ? 'text' : 'password'}
+                    value={values['MUSE_AGENT_API_KEY'] || ''}
+                    onChange={(e) => setValues((prev) => ({ ...prev, MUSE_AGENT_API_KEY: e.target.value }))}
+                    placeholder="apl_agent_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                    className="admin-input w-full pr-10 font-mono text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShow((prev) => ({ ...prev, MUSE_AGENT_API_KEY: !prev['MUSE_AGENT_API_KEY'] }))
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                  >
+                    {show['MUSE_AGENT_API_KEY'] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextKey = generateSecureToken('apl_agent_')
+                      setValues((prev) => ({ ...prev, MUSE_AGENT_API_KEY: nextKey }))
+                      setShow((prev) => ({ ...prev, MUSE_AGENT_API_KEY: true }))
+                    }}
+                    className="admin-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold"
+                  >
+                    <Key className="h-3.5 w-3.5 text-[var(--admin-accent-text)]" />
+                    Generate Key
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard('MUSE_AGENT_API_KEY', values['MUSE_AGENT_API_KEY'] || '')}
+                    disabled={!values['MUSE_AGENT_API_KEY']}
+                    className="admin-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold disabled:opacity-40"
+                  >
+                    {copiedField === 'MUSE_AGENT_API_KEY' ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-[var(--admin-accent-text)]" />
+                        Disalin
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        Salin
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* MUSE_WEBHOOK_SECRET */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-semibold text-[var(--admin-text-secondary)]">
+                  Muse Webhook Secret <code className="font-normal text-[var(--admin-text-muted)] ml-1">(MUSE_WEBHOOK_SECRET)</code>
+                </label>
+                {saved['MUSE_WEBHOOK_SECRET'] && (
+                  <span className="inline-flex items-center gap-1 text-xs text-[var(--admin-accent-text)] font-semibold">
+                    <Check className="h-3.5 w-3.5" /> Tersimpan
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <input
+                    type={show['MUSE_WEBHOOK_SECRET'] ? 'text' : 'password'}
+                    value={values['MUSE_WEBHOOK_SECRET'] || ''}
+                    onChange={(e) => setValues((prev) => ({ ...prev, MUSE_WEBHOOK_SECRET: e.target.value }))}
+                    placeholder="apl_whsec_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                    className="admin-input w-full pr-10 font-mono text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShow((prev) => ({ ...prev, MUSE_WEBHOOK_SECRET: !prev['MUSE_WEBHOOK_SECRET'] }))
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                  >
+                    {show['MUSE_WEBHOOK_SECRET'] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextSecret = generateSecureToken('apl_whsec_')
+                      setValues((prev) => ({ ...prev, MUSE_WEBHOOK_SECRET: nextSecret }))
+                      setShow((prev) => ({ ...prev, MUSE_WEBHOOK_SECRET: true }))
+                    }}
+                    className="admin-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold"
+                  >
+                    <Key className="h-3.5 w-3.5 text-[var(--admin-accent-text)]" />
+                    Generate Secret
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard('MUSE_WEBHOOK_SECRET', values['MUSE_WEBHOOK_SECRET'] || '')}
+                    disabled={!values['MUSE_WEBHOOK_SECRET']}
+                    className="admin-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold disabled:opacity-40"
+                  >
+                    {copiedField === 'MUSE_WEBHOOK_SECRET' ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-[var(--admin-accent-text)]" />
+                        Disalin
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        Salin
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* AGENT_DAILY_DRAFT_LIMIT */}
+            <div className="max-w-xs">
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-semibold text-[var(--admin-text-secondary)]">
+                  Batas Draft Harian Agen
+                </label>
+                {saved['AGENT_DAILY_DRAFT_LIMIT'] && (
+                  <span className="inline-flex items-center gap-1 text-xs text-[var(--admin-accent-text)] font-semibold">
+                    <Check className="h-3.5 w-3.5" /> Tersimpan
+                  </span>
+                )}
+              </div>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={values['AGENT_DAILY_DRAFT_LIMIT'] ?? '3'}
+                onChange={(e) => setValues((prev) => ({ ...prev, AGENT_DAILY_DRAFT_LIMIT: e.target.value }))}
+                placeholder="3"
+                className="admin-input w-full text-sm"
+              />
+              <p className="text-xs text-[var(--admin-text-muted)] mt-1">
+                Default <strong>3</strong> draft/hari demi menjaga kualitas konten &amp; keamanan Google AdSense.
+              </p>
+            </div>
+
+            {/* AGENT_ALLOW_AUTO_PUBLISH Toggle */}
+            <div className="admin-card-muted p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[var(--admin-text)]">
+                      Izinkan Agen Auto-Publish
+                    </span>
+                    <code className="text-[11px] font-mono text-[var(--admin-text-muted)]">(AGENT_ALLOW_AUTO_PUBLISH)</code>
+                    {saved['AGENT_ALLOW_AUTO_PUBLISH'] && (
+                      <span className="inline-flex items-center gap-1 text-xs text-[var(--admin-accent-text)] font-semibold">
+                        <Check className="h-3.5 w-3.5" /> Tersimpan
                       </span>
                     )}
                   </div>
-                  <div className="relative">
-                    <input
-                      type={show[field.key] ? 'text' : field.tipe}
-                      value={values[field.key] || ''}
-                      onChange={(e) =>
-                        setValues((prev) => ({ ...prev, [field.key]: e.target.value }))
-                      }
-                      placeholder={field.placeholder}
-                      className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 pr-10 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                  <p className="text-xs text-[var(--admin-text-secondary)] mt-1">
+                    Kontrol apakah Jon (muse.ai) hanya boleh membuat Draft (default OFF) atau boleh langsung menerbitkan artikel yang lolos quality gate.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true'}
+                    aria-label="Toggle Izinkan Agen Auto-Publish"
+                    onClick={() => {
+                      const nextVal = values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? 'false' : 'true'
+                      setValues((prev) => ({ ...prev, AGENT_ALLOW_AUTO_PUBLISH: nextVal }))
+                    }}
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                      values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true'
+                        ? 'bg-amber-500'
+                        : 'bg-[var(--admin-border-strong)]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? 'translate-x-6' : 'translate-x-1'
+                      }`}
                     />
-                    {field.tipe === 'password' && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setShow((prev) => ({ ...prev, [field.key]: !prev[field.key] }))
-                        }
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/70 transition-colors"
-                      >
-                        {show[field.key] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
+                  </button>
+                  <span className="text-xs font-bold min-w-[30px]">
+                    {values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? (
+                      <span className="text-[var(--admin-warning-text)]">ON</span>
+                    ) : (
+                      <span className="text-[var(--admin-accent-text)]">OFF</span>
                     )}
+                  </span>
+                </div>
+              </div>
+
+              {values['AGENT_ALLOW_AUTO_PUBLISH'] === 'true' ? (
+                <div className="flex items-start gap-2.5 rounded-lg border border-[var(--admin-warning-text)] bg-[var(--admin-warning-soft)] p-3 text-xs text-[var(--admin-warning-text)] leading-relaxed">
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Auto-Publish Aktif</strong> — Jon boleh langsung menayangkan artikel yang lolos quality gate (≥ 800 kata &amp; skor ≥ 80). Disarankan nyalakan hanya setelah Google AdSense disetujui.
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2.5 rounded-lg border border-[var(--admin-accent)] bg-[var(--admin-accent-soft)] p-3 text-xs text-[var(--admin-accent-text)] leading-relaxed">
+                  <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Mode Draft-Only (Aman untuk Review AdSense)</strong> — semua artikel Jon masuk Draft di{' '}
+                    <code className="px-1 rounded bg-[var(--admin-surface)] border border-[var(--admin-border)]">/admin/artikel</code>.
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-[var(--admin-border)]">
+            <button
+              type="button"
+              onClick={simpanMuseAgent}
+              disabled={saving}
+              className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
+            >
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              Simpan Pengaturan Agen Muse.ai
+            </button>
+          </div>
+
+          {/* Endpoint Siap Pakai */}
+          <div className="admin-card-muted p-4 space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--admin-text-secondary)]">
+              Endpoint Siap Pakai
+            </h3>
+            <div className="space-y-2">
+              {(
+                [
+                  { id: 'ep_mcp', label: 'MCP Streamable HTTP', url: 'https://aplesi.my.id/api/agent/mcp' },
+                  { id: 'ep_rest', label: 'REST API v1', url: 'https://aplesi.my.id/api/agent/v1' },
+                  { id: 'ep_webhook', label: 'Webhook Receiver (HMAC-SHA256)', url: 'https://aplesi.my.id/api/webhooks' },
+                ] as const
+              ).map((ep) => (
+                <div
+                  key={ep.id}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3.5 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-semibold text-[var(--admin-text-secondary)]">{ep.label}</div>
+                    <code className="text-xs font-mono text-[var(--admin-accent-text)] break-all">{ep.url}</code>
                   </div>
-                  <p className="text-xs text-white/50 mt-1.5">
-                    {field.keterangan}
-                    {field.link && (
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(ep.id, ep.url)}
+                    className="admin-btn-secondary inline-flex items-center gap-1.5 self-start sm:self-center shrink-0 px-3 py-1.5 text-xs font-semibold"
+                  >
+                    {copiedField === ep.id ? (
                       <>
-                        {' — '}
-                        <a
-                          href={field.link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-aqua-glow hover:underline inline-flex items-center gap-1"
-                        >
-                          {field.linkLabel}
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
+                        <Check className="h-3.5 w-3.5 text-[var(--admin-accent-text)]" />
+                        Disalin
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        Salin
                       </>
                     )}
-                  </p>
+                  </button>
                 </div>
               ))}
             </div>
           </div>
-        )
-      })}
+        </div>
+      )}
 
-      <div className="rounded-xl border border-accent/30 bg-accent/10 p-4 text-sm">
-        <div className="flex items-start gap-3">
-          <Lock className="h-5 w-5 text-accent shrink-0 mt-0.5" />
-          <div>
-            <strong className="text-white font-bold">Keamanan:</strong>{' '}
-            <span className="text-white/70">
-              Semua API keys disimpan di Cloudflare KV yang terenkripsi. Tidak ada key yang tersimpan di database atau file kode.
-              File <code className="bg-white/10 px-1 rounded">.env.local</code> lokal hanya dipakai untuk development
-              dan tidak disimpan di dalam kode sumber atau repositori.
-            </span>
+      {/* ==================== TAB 4: CLOUDFLARE & SISTEM ==================== */}
+      {activeTab === 'system' && (
+        <div className="space-y-5">
+          {SYSTEM_SETTINGS.map((grup) => {
+            const Icon = grup.icon
+            return (
+              <div key={grup.grup} className="admin-card p-6 space-y-4">
+                <div>
+                  <h2 className="text-base font-bold text-[var(--admin-text)] flex items-center gap-2">
+                    <Icon className="h-5 w-5 text-[var(--admin-accent-text)]" />
+                    {grup.grup}
+                  </h2>
+                  {grup.deskripsi && (
+                    <p className="text-xs text-[var(--admin-text-secondary)] mt-1">{grup.deskripsi}</p>
+                  )}
+                </div>
+                <div className="space-y-4">
+                  {grup.fields.map((field) => (
+                    <div key={field.key}>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-xs font-semibold text-[var(--admin-text-secondary)]">
+                          {field.label}
+                          {field.required && <span className="text-[var(--admin-danger)] ml-1">*</span>}
+                        </label>
+                        {saved[field.key] && (
+                          <span className="inline-flex items-center gap-1 text-xs text-[var(--admin-accent-text)] font-semibold">
+                            <Check className="h-3.5 w-3.5" />
+                            Tersimpan
+                          </span>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <input
+                          type={show[field.key] ? 'text' : field.tipe}
+                          value={values[field.key] || ''}
+                          onChange={(e) => setValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                          placeholder={field.placeholder}
+                          className="admin-input w-full pr-10 text-sm"
+                        />
+                        {field.tipe === 'password' && (
+                          <button
+                            type="button"
+                            onClick={() => setShow((prev) => ({ ...prev, [field.key]: !prev[field.key] }))}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                          >
+                            {show[field.key] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-xs text-[var(--admin-text-muted)] mt-1">
+                        {field.keterangan}
+                        {field.link && (
+                          <>
+                            {' — '}
+                            <a
+                              href={field.link}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[var(--admin-accent-text)] hover:underline inline-flex items-center gap-1"
+                            >
+                              {field.linkLabel}
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
+
+          <div className="admin-card-muted p-4 text-xs text-[var(--admin-text-secondary)] flex items-start gap-3 leading-relaxed">
+            <Lock className="h-4 w-4 text-[var(--admin-accent-text)] shrink-0 mt-0.5" />
+            <div>
+              <strong className="text-[var(--admin-text)]">Keamanan Penyimpanan:</strong> Semua API keys disimpan terenkripsi di Cloudflare KV, tidak di dalam kode sumber atau repositori. File{' '}
+              <code className="px-1 rounded bg-[var(--admin-surface)] border border-[var(--admin-border)]">.env.local</code> hanya dipakai untuk development lokal.
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

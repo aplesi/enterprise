@@ -38,7 +38,7 @@ export function CloudinaryImageUploader({
   slug,
   folder,
   label = 'Gambar Utama',
-  helperText = 'Format JPG, PNG, WebP, atau GIF (maks. 5 MB). Gambar akan disimpan otomatis di Cloudinary.',
+  helperText = 'Format JPG, PNG, WebP, atau GIF (maks. 5 MB). Gambar disimpan otomatis di Cloudinary.',
   disabled = false,
 }: CloudinaryImageUploaderProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -115,12 +115,12 @@ export function CloudinaryImageUploader({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <label className="text-xs font-bold uppercase tracking-wider text-white/70 flex items-center gap-1.5">
-          <ImageIcon className="h-3.5 w-3.5 text-aqua-glow" />
+        <label className="text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] flex items-center gap-1.5">
+          <ImageIcon className="h-3.5 w-3.5 text-[var(--admin-accent-text)]" />
           {label}
         </label>
         {isCloudinary && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-400/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--admin-accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--admin-accent-text)]">
             Cloudinary CDN
           </span>
         )}
@@ -128,7 +128,7 @@ export function CloudinaryImageUploader({
 
       {/* Preview Box */}
       {displaySrc && !imgBroken ? (
-        <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-black/40 border border-white/10">
+        <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-[var(--admin-surface-muted)] border border-[var(--admin-border)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={displaySrc}
@@ -137,15 +137,19 @@ export function CloudinaryImageUploader({
             className="w-full h-full object-cover"
           />
           {displaySrc.startsWith('data:') && (
-            <span className="absolute top-2.5 right-2.5 text-[10px] font-bold text-emerald-300 bg-black/60 backdrop-blur-sm border border-emerald-400/30 px-2 py-0.5 rounded-full">
+            <span className="absolute top-2.5 right-2.5 rounded-md bg-[var(--admin-accent)] px-2 py-0.5 text-[10px] font-semibold text-white">
               Preview Instan
             </span>
           )}
         </div>
       ) : (
-        <div className="w-full aspect-video rounded-xl bg-black/20 border border-dashed border-white/15 flex flex-col items-center justify-center text-white/35 text-xs gap-2 p-4 text-center">
-          <ImageIcon className="h-8 w-8 text-white/25" />
-          <span>{imgBroken ? 'Gambar tidak dapat dimuat — coba unggah ulang atau periksa URL.' : 'Belum ada gambar utama'}</span>
+        <div className="w-full aspect-video rounded-lg bg-[var(--admin-surface-muted)] border border-dashed border-[var(--admin-border-strong)] flex flex-col items-center justify-center text-[var(--admin-text-muted)] text-xs gap-2 p-4 text-center">
+          <ImageIcon className="h-8 w-8 text-[var(--admin-text-muted)]" />
+          <span>
+            {imgBroken
+              ? 'Gambar tidak dapat dimuat — coba unggah ulang atau periksa URL.'
+              : 'Belum ada gambar utama'}
+          </span>
         </div>
       )}
 
@@ -165,17 +169,17 @@ export function CloudinaryImageUploader({
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={disabled || uploading}
-          className="inline-flex items-center gap-2 rounded-lg gradient-aqua px-3.5 py-2 text-xs font-bold text-white shadow-glow hover:opacity-90 transition-opacity disabled:opacity-50"
+          className="admin-btn-primary text-xs px-3.5 py-2"
         >
           {uploading ? (
             <>
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Mengunggah ke Cloudinary...
+              <span>Mengunggah ke Cloudinary...</span>
             </>
           ) : (
             <>
               <Upload className="h-3.5 w-3.5" />
-              Upload Foto ke Cloudinary
+              <span>Upload Foto ke Cloudinary</span>
             </>
           )}
         </button>
@@ -185,39 +189,39 @@ export function CloudinaryImageUploader({
             type="button"
             onClick={handleClear}
             disabled={disabled || uploading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/20 transition-colors disabled:opacity-50"
+            className="admin-btn-danger text-xs px-3 py-2"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            Hapus Gambar
+            <span>Hapus Gambar</span>
           </button>
         )}
       </div>
 
       {/* URL Input Opsional */}
-      <div className="space-y-1">
+      <div className="space-y-1.5">
         <div className="relative">
-          <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/35" />
+          <Link2 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--admin-text-muted)]" />
           <input
             type="url"
             value={value}
             onChange={(e) => handleUrlChange(e.target.value)}
             disabled={disabled || uploading}
             placeholder="Atau tempel URL Cloudinary (https://res.cloudinary.com/...)"
-            className="w-full rounded-lg border border-white/15 bg-black/20 pl-9 pr-3 py-2 text-xs text-white placeholder:text-white/35 focus:border-aqua-glow/60 focus:outline-none transition-colors"
+            className="admin-input w-full pl-9 text-xs"
           />
         </div>
-        <p className="text-[11px] text-white/45 leading-relaxed">{helperText}</p>
+        <p className="text-[11px] text-[var(--admin-text-muted)] leading-relaxed">{helperText}</p>
       </div>
 
       {/* Feedback */}
       {statusMessage && (
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+        <div className="flex items-center gap-2 rounded-lg border border-[var(--admin-accent)] bg-[var(--admin-accent-soft)] px-3 py-2 text-xs font-medium text-[var(--admin-accent-text)]">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{statusMessage}</span>
         </div>
       )}
       {error && (
-        <div className="flex items-start gap-2 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+        <div className="flex items-start gap-2 rounded-lg border border-[var(--admin-danger)] bg-[var(--admin-danger-soft)] px-3 py-2 text-xs font-medium text-[var(--admin-danger)]">
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
           <span>{error}</span>
         </div>

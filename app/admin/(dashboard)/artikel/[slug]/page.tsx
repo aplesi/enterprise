@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useEffect, use } from 'react'
+import { useState, useEffect, use, useMemo } from 'react'
 import Link from 'next/link'
+import { marked } from 'marked'
 import {
   ArrowLeft,
   Save,
@@ -13,6 +14,8 @@ import {
   AlertCircle,
   CheckCircle2,
   ExternalLink,
+  Code,
+  Eye,
 } from 'lucide-react'
 import { KATEGORI_LIST } from '@/config/kategori'
 import { PENULIS_LIST } from '@/config/penulis'
@@ -70,6 +73,7 @@ export default function EditArtikelPage({
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
   const [gambarUtama, setGambarUtama] = useState('')
+  const [editorMode, setEditorMode] = useState<'write' | 'preview'>('write')
 
   const [formData, setFormData] = useState<ArticleForm>({
     judul: '',
@@ -114,6 +118,16 @@ export default function EditArtikelPage({
     }
     fetchArticle()
   }, [slug])
+
+  const previewHtml = useMemo(() => {
+    if (!formData.konten.trim()) return ''
+    return marked.parse(formData.konten) as string
+  }, [formData.konten])
+
+  const wordCount = useMemo(() => {
+    if (!formData.konten.trim()) return 0
+    return formData.konten.trim().split(/\s+/).filter(Boolean).length
+  }, [formData.konten])
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target
@@ -208,30 +222,31 @@ export default function EditArtikelPage({
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center py-32 space-y-4">
-        <Loader2 className="w-10 h-10 animate-spin text-aqua-glow" />
-        <p className="text-white/60">Memuat data artikel...</p>
+      <div className="flex flex-col items-center justify-center py-32 space-y-3 text-[var(--admin-text-muted)]">
+        <Loader2 className="w-8 h-8 animate-spin text-[var(--admin-accent)]" />
+        <p className="text-sm">Memuat data artikel...</p>
       </div>
     )
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-20">
+    <div className="max-w-6xl mx-auto space-y-6 pb-16">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Link
             href="/admin/artikel"
-            className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white transition-colors"
+            className="admin-btn-secondary p-2"
+            title="Kembali ke daftar artikel"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-4 h-4" />
           </Link>
           <div>
-            <h1 className="text-lg font-bold text-white flex items-center gap-2">
-              <FileText className="w-5 h-5 text-aqua-glow" />
+            <h1 className="text-xl font-bold text-[var(--admin-text)] flex items-center gap-2">
+              <FileText className="w-5 h-5 text-[var(--admin-accent-text)]" />
               Edit Artikel
             </h1>
-            <p className="text-xs text-white/50 mt-1 font-mono">{slug}</p>
+            <p className="text-xs text-[var(--admin-text-muted)] mt-0.5 font-mono">/artikel/{slug}</p>
           </div>
         </div>
 
@@ -240,7 +255,7 @@ export default function EditArtikelPage({
             <Link
               href={`/artikel/${slug}`}
               target="_blank"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3.5 py-2.5 text-xs font-semibold text-white/80 hover:bg-white/10 transition-colors"
+              className="admin-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-sm"
             >
               <ExternalLink className="w-4 h-4" />
               Lihat Live
@@ -250,7 +265,7 @@ export default function EditArtikelPage({
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="flex items-center gap-2 gradient-aqua text-white px-5 py-2.5 rounded-lg font-bold shadow-glow hover:opacity-90 transition-opacity disabled:opacity-50"
+            className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
@@ -259,72 +274,104 @@ export default function EditArtikelPage({
       </div>
 
       {error && (
-        <div className="p-4 bg-red-500/10 border border-red-500/20 text-red-300 rounded-xl flex items-center gap-3 text-sm">
-          <AlertCircle className="w-5 h-5 flex-shrink-0" />
+        <div className="p-4 rounded-xl border border-[var(--admin-danger)] bg-[var(--admin-danger-soft)] text-[var(--admin-danger)] flex items-center gap-3 text-sm">
+          <AlertCircle className="w-5 h-5 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {success && (
-        <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 rounded-xl flex items-center gap-3 text-sm">
-          <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
+        <div className="p-4 rounded-xl border border-[var(--admin-accent)] bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)] flex items-center gap-3 text-sm">
+          <CheckCircle2 className="w-5 h-5 shrink-0" />
           <span>Perubahan berhasil disimpan langsung ke Cloudflare D1 dan langsung aktif tanpa rebuild.</span>
         </div>
       )}
 
-      {/* Grid Editor (tanpa tag <form> sesuai AGENTS.md) */}
+      {/* 2-Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Kolom Kiri (Utama) */}
         <div className="lg:col-span-2 space-y-5">
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4">
+          <div className="admin-card p-5 space-y-4">
             <div>
-              <label className="block text-sm font-semibold text-white/80 mb-1.5">Judul Artikel</label>
+              <label className="block text-sm font-semibold text-[var(--admin-text)] mb-1.5">Judul Artikel</label>
               <input
                 type="text"
                 name="judul"
                 value={formData.judul}
                 onChange={handleChange}
-                className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-aqua-glow/50"
+                className="admin-input w-full text-base font-medium"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-white/80 mb-1.5">Ringkasan</label>
+              <label className="block text-sm font-semibold text-[var(--admin-text)] mb-1.5">Ringkasan</label>
               <textarea
                 name="ringkasan"
                 value={formData.ringkasan}
                 onChange={handleChange}
                 rows={3}
-                className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-aqua-glow/50 resize-y"
+                className="admin-input w-full text-sm resize-y"
               />
             </div>
           </div>
 
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4 flex flex-col h-[600px]">
-            <div className="flex items-center justify-between">
-              <label className="block text-sm font-semibold text-white/80">Konten (Markdown)</label>
-              <a
-                href="https://www.markdownguide.org/cheat-sheet/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs text-aqua-glow hover:underline"
-              >
-                Panduan Markdown
-              </a>
+          <div className="admin-card p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--admin-border)] pb-3">
+              <div className="flex items-center gap-2.5">
+                <label className="text-sm font-semibold text-[var(--admin-text)]">Konten (Markdown)</label>
+                <span className="text-xs font-mono rounded-md bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)] px-2 py-0.5 font-medium">
+                  {wordCount} kata
+                </span>
+              </div>
+              <div className="inline-flex rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setEditorMode('write')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
+                    editorMode === 'write'
+                      ? 'bg-[var(--admin-surface)] text-[var(--admin-text)] shadow-sm'
+                      : 'text-[var(--admin-text-secondary)] hover:text-[var(--admin-text)]'
+                  }`}
+                >
+                  <Code className="w-3.5 h-3.5" />
+                  Tulis
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditorMode('preview')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
+                    editorMode === 'preview'
+                      ? 'bg-[var(--admin-surface)] text-[var(--admin-text)] shadow-sm'
+                      : 'text-[var(--admin-text-secondary)] hover:text-[var(--admin-text)]'
+                  }`}
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  Preview
+                </button>
+              </div>
             </div>
-            <textarea
-              name="konten"
-              value={formData.konten}
-              onChange={handleChange}
-              className="w-full flex-1 bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white font-mono text-sm focus:outline-none focus:border-aqua-glow/50 resize-none"
-            />
+
+            {editorMode === 'write' ? (
+              <textarea
+                name="konten"
+                value={formData.konten}
+                onChange={handleChange}
+                rows={22}
+                className="admin-input w-full min-h-[520px] font-mono text-sm resize-y leading-relaxed"
+              />
+            ) : (
+              <div
+                className="prose prose-sm max-w-none min-h-[520px] max-h-[680px] overflow-y-auto rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] p-5"
+                dangerouslySetInnerHTML={{ __html: previewHtml }}
+              />
+            )}
           </div>
         </div>
 
         {/* Kolom Kanan (Sidebar Edit) */}
         <div className="space-y-5">
           {/* Upload Foto Cloudinary + Generate Ulang AI */}
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4">
+          <div className="admin-card p-5 space-y-4">
             <CloudinaryImageUploader
               value={gambarUtama}
               onChange={(url) => {
@@ -336,8 +383,8 @@ export default function EditArtikelPage({
               disabled={saving || generatingAiImage}
             />
 
-            <div className="pt-4 border-t border-white/10 space-y-2.5">
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/60">
+            <div className="pt-4 border-t border-[var(--admin-border)] space-y-2.5">
+              <label className="block text-xs font-semibold text-[var(--admin-text-secondary)]">
                 Atau Generate Ulang dengan AI
               </label>
               <input
@@ -346,13 +393,13 @@ export default function EditArtikelPage({
                 onChange={(e) => setAiPrompt(e.target.value)}
                 disabled={generatingAiImage}
                 placeholder="Prompt opsional (kosong = pakai judul artikel)"
-                className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-aqua-glow/50"
+                className="admin-input w-full text-xs"
               />
               <button
                 type="button"
                 onClick={handleRegenerateAiImage}
                 disabled={generatingAiImage || saving}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-aqua-glow/30 bg-aqua-glow/10 px-3.5 py-2 text-xs font-bold text-aqua-glow hover:bg-aqua-glow/20 transition-colors disabled:opacity-50"
+                className="admin-btn-secondary w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs font-semibold disabled:opacity-50"
               >
                 {generatingAiImage ? (
                   <>
@@ -361,7 +408,7 @@ export default function EditArtikelPage({
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <Sparkles className="w-3.5 h-3.5 text-[var(--admin-accent-text)]" />
                     Generate Ulang AI
                   </>
                 )}
@@ -371,8 +418,8 @@ export default function EditArtikelPage({
                 <div
                   className={`rounded-lg px-3 py-2 text-xs border ${
                     aiImageMsg.type === 'success'
-                      ? 'bg-emerald-500/10 border-emerald-400/30 text-emerald-300'
-                      : 'bg-red-500/10 border-red-400/30 text-red-300'
+                      ? 'bg-[var(--admin-accent-soft)] border-[var(--admin-accent)] text-[var(--admin-accent-text)]'
+                      : 'bg-[var(--admin-danger-soft)] border-[var(--admin-danger)] text-[var(--admin-danger)]'
                   }`}
                 >
                   {aiImageMsg.text}
@@ -382,19 +429,19 @@ export default function EditArtikelPage({
           </div>
 
           {/* Meta Info */}
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4">
+          <div className="admin-card p-5 space-y-4">
             <div>
-              <label className="text-sm font-semibold text-white/80 mb-1.5 flex items-center gap-2">
-                <Tag className="w-4 h-4 text-aqua-glow" /> Kategori
+              <label className="text-sm font-semibold text-[var(--admin-text)] mb-1.5 flex items-center gap-1.5">
+                <Tag className="w-4 h-4 text-[var(--admin-accent-text)]" /> Kategori
               </label>
               <select
                 name="kategori"
                 value={formData.kategori}
                 onChange={handleChange}
-                className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-aqua-glow/50"
+                className="admin-input w-full text-sm"
               >
                 {kategoriOptions.map((kat) => (
-                  <option key={kat} value={kat} className="bg-navy-deep text-white">
+                  <option key={kat} value={kat}>
                     {kat}
                   </option>
                 ))}
@@ -402,17 +449,17 @@ export default function EditArtikelPage({
             </div>
 
             <div>
-              <label className="text-sm font-semibold text-white/80 mb-1.5 flex items-center gap-2">
-                <User className="w-4 h-4 text-aqua-glow" /> Penulis / Editor
+              <label className="text-sm font-semibold text-[var(--admin-text)] mb-1.5 flex items-center gap-1.5">
+                <User className="w-4 h-4 text-[var(--admin-accent-text)]" /> Penulis / Editor
               </label>
               <select
                 name="penulis"
                 value={formData.penulis}
                 onChange={handleChange}
-                className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-aqua-glow/50"
+                className="admin-input w-full text-sm"
               >
                 {penulisOptions.map((nama) => (
-                  <option key={nama} value={nama} className="bg-navy-deep text-white">
+                  <option key={nama} value={nama}>
                     {nama}
                   </option>
                 ))}
@@ -420,57 +467,61 @@ export default function EditArtikelPage({
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-white/80 mb-1.5">
-                Tags <span className="text-white/40 font-normal">(pisahkan dgn koma)</span>
+              <label className="block text-sm font-semibold text-[var(--admin-text)] mb-1.5">
+                Tags <span className="text-[var(--admin-text-muted)] font-normal text-xs">(pisahkan koma)</span>
               </label>
               <input
                 type="text"
                 name="tags"
                 value={formData.tags}
                 onChange={handleChange}
-                className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-aqua-glow/50"
+                className="admin-input w-full text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-white/80 mb-1.5">Status Publish</label>
+              <label className="block text-sm font-semibold text-[var(--admin-text)] mb-1.5">Status Publish</label>
               <select
                 name="status"
                 value={formData.status}
                 onChange={handleChange}
-                className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-aqua-glow/50"
+                className="admin-input w-full text-sm"
               >
-                <option value="published" className="bg-navy-deep text-white">Published (Terbit)</option>
-                <option value="draft" className="bg-navy-deep text-white">Draft (Konsep)</option>
+                <option value="published">Published (Terbit)</option>
+                <option value="draft">Draft (Konsep)</option>
               </select>
             </div>
           </div>
 
           {/* SEO Info */}
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4">
-            <h3 className="text-sm font-semibold text-white/80 border-b border-white/10 pb-2">
+          <div className="admin-card p-5 space-y-4">
+            <h3 className="text-sm font-semibold text-[var(--admin-text)] border-b border-[var(--admin-border)] pb-2">
               Optimasi SEO
             </h3>
 
             <div>
-              <label className="block text-xs font-semibold text-white/60 mb-1.5">SEO Title (Maks. 60 karakter)</label>
+              <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1.5">
+                SEO Title (Maks. 60 karakter)
+              </label>
               <input
                 type="text"
                 name="seoTitle"
                 value={formData.seoTitle}
                 onChange={handleChange}
-                className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-aqua-glow/50"
+                className="admin-input w-full text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-white/60 mb-1.5">SEO Description (Maks. 160 karakter)</label>
+              <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1.5">
+                SEO Description (Maks. 160 karakter)
+              </label>
               <textarea
                 name="seoDesc"
                 value={formData.seoDesc}
                 onChange={handleChange}
                 rows={4}
-                className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-aqua-glow/50 resize-none"
+                className="admin-input w-full text-sm resize-none"
               />
             </div>
           </div>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Sparkles, Loader2, Image as ImageIcon, X } from 'lucide-react'
+import { Sparkles, Loader2, Image as ImageIcon, X, AlertCircle } from 'lucide-react'
 
 interface AdminImageGeneratorProps {
   slug: string
@@ -29,14 +29,18 @@ export function AdminImageGenerator({ slug, onSuccess }: AdminImageGeneratorProp
       if (!res.ok) {
         const text = await res.text()
         try {
-          const json = JSON.parse(text)
+          const json = JSON.parse(text) as { error?: string }
           throw new Error(json.error || text)
         } catch {
           throw new Error(text)
         }
       }
 
-      const data = await res.json()
+      const data = (await res.json()) as {
+        success?: boolean
+        data?: { gambarUrl?: string }
+        error?: string
+      }
       if (data.success && data.data?.gambarUrl) {
         setIsOpen(false)
         setPrompt('')
@@ -54,72 +58,81 @@ export function AdminImageGenerator({ slug, onSuccess }: AdminImageGeneratorProp
   return (
     <>
       <button
+        type="button"
         onClick={() => setIsOpen(true)}
-        className="flex-shrink-0 p-1.5 rounded-lg hover:bg-white/10 text-white/40 hover:text-aqua-glow transition-colors"
-        title="Ubah Gambar (AI)"
+        className="flex-shrink-0 rounded-lg border border-transparent p-1.5 text-[var(--admin-text-muted)] hover:border-[var(--admin-border)] hover:bg-[var(--admin-surface-hover)] hover:text-[var(--admin-accent-text)] transition-colors"
+        title="Generate Ulang Gambar (AI)"
       >
         <Sparkles className="h-4 w-4" />
       </button>
 
       {/* Modal Dialog */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            <div className="p-5 border-b border-gray-100 flex items-center justify-between">
-              <h3 className="font-bold text-gray-900 flex items-center gap-2 text-lg">
-                <ImageIcon className="w-5 h-5 text-aqua-glow" />
-                Generate Ulang Gambar
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div className="admin-card w-full max-w-lg shadow-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[var(--admin-border)] flex items-center justify-between gap-3">
+              <h3 className="font-semibold text-[var(--admin-text)] flex items-center gap-2 text-base">
+                <ImageIcon className="w-4 h-4 text-[var(--admin-accent-text)]" />
+                <span>Generate Ulang Gambar</span>
               </h3>
               <button
+                type="button"
                 onClick={() => !loading && setIsOpen(false)}
-                className="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition-colors"
+                className="rounded-lg p-1 text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-hover)] hover:text-[var(--admin-text)] transition-colors"
                 disabled={loading}
+                aria-label="Tutup dialog"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
-            
-            <div className="p-6 space-y-4">
+
+            <div className="p-5 space-y-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Image Prompt (Bahasa Inggris)
+                <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1.5">
+                  Prompt Gambar (Bahasa Inggris disarankan)
                 </label>
                 <textarea
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder="e.g. close-up photograph of a farmer feeding tilapia in a round tarpaulin biofloc pond, golden morning light..."
-                  className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-aqua-glow/50 focus:ring-1 focus:ring-aqua-glow/50 outline-none transition-all resize-y min-h-[100px]"
+                  className="admin-input w-full text-sm resize-y min-h-[110px]"
                   disabled={loading}
                 />
               </div>
 
               {error && (
-                <div className="p-3 bg-red-50 border border-red-100 text-red-600 text-sm rounded-xl">
-                  {error}
+                <div className="flex items-start gap-2 p-3 rounded-lg border border-[var(--admin-danger)] bg-[var(--admin-danger-soft)] text-[var(--admin-danger)] text-xs font-medium">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{error}</span>
                 </div>
               )}
             </div>
 
-            <div className="p-5 bg-gray-50 border-t border-gray-100 flex justify-end gap-3">
+            <div className="px-5 py-3.5 bg-[var(--admin-surface-muted)] border-t border-[var(--admin-border)] flex justify-end gap-2.5">
               <button
+                type="button"
                 onClick={() => setIsOpen(false)}
                 disabled={loading}
-                className="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-gray-900 hover:bg-gray-200 rounded-lg transition-colors"
+                className="admin-btn-secondary text-xs px-4 py-2"
               >
                 Batal
               </button>
               <button
-                onClick={handleGenerate}
+                type="button"
+                onClick={() => void handleGenerate()}
                 disabled={loading || !prompt.trim()}
-                className="flex items-center gap-2 bg-aqua-glow hover:bg-aqua-glow/90 text-white px-5 py-2 text-sm font-bold rounded-lg shadow-md transition-colors disabled:opacity-50"
+                className="admin-btn-primary text-xs px-4 py-2"
               >
                 {loading ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Generating...
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Memproses...</span>
                   </>
                 ) : (
-                  'Generate Gambar'
+                  <>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Generate Gambar</span>
+                  </>
                 )}
               </button>
             </div>

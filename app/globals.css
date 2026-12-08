@@ -476,3 +476,282 @@
     transform: scale(1.05) translateY(-2px);
   }
 }
+
+/* ============================================
+   APLESI Admin Panel — Clean Solid Design System
+   Light (default) & Dark Mode — Zero Glassmorphism
+   ============================================ */
+
+.admin-shell {
+  --admin-bg: #f8fafc;
+  --admin-sidebar: #ffffff;
+  --admin-surface: #ffffff;
+  --admin-surface-hover: #f1f5f9;
+  --admin-surface-muted: #f1f5f9;
+  --admin-border: #e2e8f0;
+  --admin-border-strong: #cbd5e1;
+  --admin-text: #0f172a;
+  --admin-text-secondary: #475569;
+  --admin-text-muted: #64748b;
+  --admin-accent: #059669;
+  --admin-accent-hover: #047857;
+  --admin-accent-soft: #ecfdf5;
+  --admin-accent-text: #047857;
+  --admin-danger: #dc2626;
+  --admin-danger-soft: #fef2f2;
+  --admin-warning-soft: #fffbeb;
+  --admin-warning-text: #b45309;
+  --admin-info-soft: #eff6ff;
+  --admin-info-text: #1d4ed8;
+
+  background-color: var(--admin-bg);
+  color: var(--admin-text);
+  color-scheme: light;
+}
+
+.admin-shell[data-admin-theme="dark"] {
+  --admin-bg: #09090b;
+  --admin-sidebar: #111114;
+  --admin-surface: #18181b;
+  --admin-surface-hover: #27272a;
+  --admin-surface-muted: #202024;
+  --admin-border: #27272a;
+  --admin-border-strong: #3f3f46;
+  --admin-text: #fafafa;
+  --admin-text-secondary: #a1a1aa;
+  --admin-text-muted: #71717a;
+  --admin-accent: #10b981;
+  --admin-accent-hover: #059669;
+  --admin-accent-soft: rgba(16, 185, 129, 0.14);
+  --admin-accent-text: #34d399;
+  --admin-danger: #ef4444;
+  --admin-danger-soft: rgba(239, 68, 68, 0.14);
+  --admin-warning-soft: rgba(245, 158, 11, 0.14);
+  --admin-warning-text: #fbbf24;
+  --admin-info-soft: rgba(59, 130, 246, 0.14);
+  --admin-info-text: #60a5fa;
+
+  background-color: var(--admin-bg);
+  color: var(--admin-text);
+  color-scheme: dark;
+}
+
+@layer components {
+  .admin-shell .admin-card {
+    background-color: var(--admin-surface);
+    border: 1px solid var(--admin-border);
+    border-radius: 0.75rem;
+  }
+
+  .admin-shell .admin-card-muted {
+    background-color: var(--admin-surface-muted);
+    border: 1px solid var(--admin-border);
+    border-radius: 0.75rem;
+  }
+
+  .admin-shell .admin-input {
+    background-color: var(--admin-surface);
+    border: 1px solid var(--admin-border-strong);
+    color: var(--admin-text);
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  .admin-shell .admin-input::placeholder {
+    color: var(--admin-text-muted);
+  }
+
+  .admin-shell .admin-input:focus {
+    outline: none;
+    border-color: var(--admin-accent);
+    box-shadow: 0 0 0 2px var(--admin-accent-soft);
+  }
+
+  .admin-shell .admin-input:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .admin-shell select.admin-input option {
+    background-color: var(--admin-surface);
+    color: var(--admin-text);
+  }
+
+  .admin-shell .admin-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background-color: var(--admin-accent);
+    color: #ffffff;
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.875rem;
+    font-weight: 500;
+    transition: background-color 150ms ease, opacity 150ms ease;
+  }
+
+  .admin-shell .admin-btn-primary:hover:not(:disabled) {
+    background-color: var(--admin-accent-hover);
+  }
+
+  .admin-shell .admin-btn-primary:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .admin-shell .admin-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background-color: var(--admin-surface);
+    border: 1px solid var(--admin-border-strong);
+    color: var(--admin-text);
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.875rem;
+    font-weight: 500;
+    transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+  }
+
+  .admin-shell .admin-btn-secondary:hover:not(:disabled) {
+    background-color: var(--admin-surface-hover);
+  }
+
+  .admin-shell .admin-btn-secondary:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .admin-shell .admin-btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background-color: var(--admin-danger-soft);
+    border: 1px solid var(--admin-danger);
+    color: var(--admin-danger);
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.875rem;
+    font-weight: 500;
+    transition: opacity 150ms ease, background-color 150ms ease;
+  }
+
+  .admin-shell .admin-btn-danger:hover:not(:disabled) {
+    opacity: 0.88;
+  }
+
+  .admin-shell .admin-btn-danger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .admin-shell .admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+
+  .admin-shell .admin-table thead {
+    background-color: var(--admin-surface-muted);
+    border-bottom: 1px solid var(--admin-border);
+  }
+
+  .admin-shell .admin-table th {
+    text-align: left;
+    font-weight: 600;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--admin-text-secondary);
+    padding: 0.75rem 1rem;
+  }
+
+  .admin-shell .admin-table td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--admin-border);
+    color: var(--admin-text);
+  }
+
+  .admin-shell .admin-table tbody tr {
+    transition: background-color 120ms ease;
+  }
+
+  .admin-shell .admin-table tbody tr:hover {
+    background-color: var(--admin-surface-hover);
+  }
+
+  .admin-shell .admin-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+}
+
+/* === Prose Adaptation inside Admin Panel (Light & Dark) === */
+.admin-shell .prose {
+  color: var(--admin-text);
+}
+
+.admin-shell .prose h1,
+.admin-shell .prose h2,
+.admin-shell .prose h3,
+.admin-shell .prose h4,
+.admin-shell .prose h5,
+.admin-shell .prose h6,
+.admin-shell .prose strong,
+.admin-shell .prose b {
+  color: var(--admin-text);
+  border-color: var(--admin-border);
+}
+
+.admin-shell .prose p,
+.admin-shell .prose ul,
+.admin-shell .prose ol,
+.admin-shell .prose li {
+  color: var(--admin-text-secondary);
+}
+
+.admin-shell .prose blockquote {
+  border-color: var(--admin-accent);
+  color: var(--admin-text-secondary);
+}
+
+.admin-shell .prose code {
+  background-color: var(--admin-surface-muted);
+  color: var(--admin-accent-text);
+}
+
+.admin-shell .prose pre {
+  background-color: var(--admin-surface-muted);
+  color: var(--admin-text);
+  border: 1px solid var(--admin-border);
+}
+
+.admin-shell .prose a {
+  color: var(--admin-accent-text);
+}
+
+.admin-shell .prose th {
+  background-color: var(--admin-surface-muted);
+  color: var(--admin-text);
+  border-color: var(--admin-border);
+}
+
+.admin-shell .prose td {
+  color: var(--admin-text-secondary);
+  border-color: var(--admin-border);
+}
+
+.admin-shell .prose section#ringkasan-singkat,
+.admin-shell .prose section#jawaban-singkat,
+.admin-shell .prose section#checklist {
+  background-color: var(--admin-surface-muted);
+  border-color: var(--admin-accent);
+  color: var(--admin-text);
+}
+
+.admin-shell .prose section#ringkasan-singkat p,
+.admin-shell .prose section#jawaban-singkat p,
+.admin-shell .prose section#checklist li {
+  color: var(--admin-text-secondary);
+}

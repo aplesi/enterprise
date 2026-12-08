@@ -1,8 +1,7 @@
 'use client'
 
 // app/admin/(dashboard)/ads/page.tsx
-// Halaman khusus pengaturan Google AdSense -- dipisah dari Settings umum
-// biar gampang ditemukan & fokus (sebelumnya cuma 1 field nebeng di Settings).
+// Halaman khusus pengaturan Google AdSense — fokus & mudah diakses terpisah dari Pengaturan umum.
 
 import { useState, useEffect } from 'react'
 import { Megaphone, Loader2, Save, Check, XCircle, ExternalLink, Sparkles } from 'lucide-react'
@@ -18,12 +17,17 @@ export default function AdsPage() {
   useEffect(() => {
     fetch('/api/settings')
       .then((r) => r.json())
-      .then((data) => {
-        if (data.success) {
-          setScriptRaw(data.data?.ADSENSE_SCRIPT_RAW || '')
-          setPublisherId(data.data?.NEXT_PUBLIC_ADSENSE_ID || '')
+      .then(
+        (data: {
+          success?: boolean
+          data?: { ADSENSE_SCRIPT_RAW?: string; NEXT_PUBLIC_ADSENSE_ID?: string }
+        }) => {
+          if (data.success) {
+            setScriptRaw(data.data?.ADSENSE_SCRIPT_RAW || '')
+            setPublisherId(data.data?.NEXT_PUBLIC_ADSENSE_ID || '')
+          }
         }
-      })
+      )
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [])
@@ -46,8 +50,8 @@ export default function AdsPage() {
           NEXT_PUBLIC_ADSENSE_ID: publisherId,
         }),
       })
-      const data = await res.json()
-      if (!data.success) throw new Error(data.error)
+      const data = (await res.json()) as { success?: boolean; error?: string }
+      if (!data.success) throw new Error(data.error || 'Gagal menyimpan pengaturan AdSense')
       setSaved(true)
       setTimeout(() => setSaved(false), 3000)
     } catch (err: unknown) {
@@ -59,20 +63,21 @@ export default function AdsPage() {
 
   return (
     <div className="w-full space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-white flex items-center gap-2">
-            <Megaphone className="h-7 w-7 text-aqua-glow" />
-            Ads — Google AdSense
+          <h1 className="text-xl font-semibold tracking-tight text-[var(--admin-text)] flex items-center gap-2.5">
+            <Megaphone className="h-6 w-6 text-[var(--admin-accent)]" />
+            Iklan — Google AdSense
           </h1>
-          <p className="text-white/60 text-sm mt-1">
+          <p className="text-sm text-[var(--admin-text-secondary)] mt-1">
             Pasang sekali, Google otomatis menentukan posisi iklan paling potensial di seluruh situs (Auto Ads)
           </p>
         </div>
         <button
-          onClick={simpan}
+          type="button"
+          onClick={() => void simpan()}
           disabled={saving || loading}
-          className="flex items-center gap-2 rounded-lg gradient-aqua px-4 py-2.5 font-bold text-white shadow-glow hover:opacity-90 transition-opacity disabled:opacity-50"
+          className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-sm disabled:opacity-50"
         >
           {saving ? (
             <>
@@ -89,42 +94,58 @@ export default function AdsPage() {
       </div>
 
       {error && (
-        <div className="flex items-start gap-3 rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-300">
+        <div className="flex items-start gap-3 rounded-xl border border-[var(--admin-danger)]/30 bg-[var(--admin-danger-soft)] p-4 text-sm text-[var(--admin-danger)]">
           <XCircle className="h-5 w-5 shrink-0 mt-0.5" />
           <span>{error}</span>
         </div>
       )}
 
       {/* Panduan singkat */}
-      <div className="rounded-xl border border-aqua-glow/20 bg-aqua-glow/5 p-5 space-y-2">
-        <h2 className="font-bold text-white text-sm flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-aqua-glow" />
+      <div className="rounded-xl border border-[var(--admin-accent)]/25 bg-[var(--admin-accent-soft)] p-5 space-y-2">
+        <h2 className="font-semibold text-[var(--admin-text)] text-sm flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-[var(--admin-accent-text)]" />
           Langkah setup (sekali saja)
         </h2>
-        <ol className="text-sm text-white/70 space-y-1.5 list-decimal list-inside">
+        <ol className="text-sm text-[var(--admin-text-secondary)] space-y-1.5 list-decimal list-inside">
           <li>
             Pastikan situs sudah di-approve Google AdSense (kalau belum, daftar dulu di{' '}
-            <a href="https://www.google.com/adsense" target="_blank" rel="noopener noreferrer" className="text-aqua-glow hover:underline inline-flex items-center gap-1">
+            <a
+              href="https://www.google.com/adsense"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[var(--admin-accent-text)] font-medium hover:underline inline-flex items-center gap-1"
+            >
               google.com/adsense <ExternalLink className="h-3 w-3" />
             </a>
             )
           </li>
           <li>
-            Login ke dashboard AdSense → <strong className="text-white">Ads → By site</strong> → pilih <code className="text-xs bg-white/10 px-1.5 py-0.5 rounded">aplesi.my.id</code> → nyalakan toggle <strong className="text-white">Auto ads</strong>
+            Login ke dashboard AdSense →{' '}
+            <strong className="text-[var(--admin-text)]">Ads → By site</strong> → pilih{' '}
+            <code className="text-xs rounded border border-[var(--admin-border)] bg-[var(--admin-surface)] px-1.5 py-0.5 font-mono text-[var(--admin-text)]">
+              aplesi.my.id
+            </code>{' '}
+            → nyalakan toggle <strong className="text-[var(--admin-text)]">Auto ads</strong>
           </li>
-          <li>Di halaman yang sama, klik <strong className="text-white">Get code</strong> lalu copy semua kodenya</li>
-          <li>Tempel di kotak bawah ini, lalu klik <strong className="text-white">Simpan</strong></li>
+          <li>
+            Di halaman yang sama, klik{' '}
+            <strong className="text-[var(--admin-text)]">Get code</strong> lalu copy semua kodenya
+          </li>
+          <li>
+            Tempel di kotak bawah ini, lalu klik{' '}
+            <strong className="text-[var(--admin-text)]">Simpan</strong>
+          </li>
         </ol>
       </div>
 
-      <div className="rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl space-y-4">
+      <div className="admin-card p-6 space-y-4">
         <div>
           <div className="flex items-center justify-between mb-2">
-            <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)]">
               Kode Script Google AdSense
             </label>
             {saved && (
-              <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
+              <span className="inline-flex items-center gap-1 text-xs text-[var(--admin-accent-text)] font-semibold">
                 <Check className="h-3.5 w-3.5" />
                 Tersimpan
               </span>
@@ -136,30 +157,40 @@ export default function AdsPage() {
             placeholder='<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-xxxxxxxxxxxxxxxx" crossorigin="anonymous"></script>'
             rows={4}
             disabled={loading}
-            className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-mono text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all resize-y disabled:opacity-50"
+            className="admin-input w-full text-xs font-mono resize-y disabled:opacity-50"
           />
           <p className="text-xs mt-1.5">
             {publisherId ? (
-              <span className="text-aqua-glow">✓ Publisher ID terdeteksi: {publisherId}</span>
+              <span className="text-[var(--admin-accent-text)] font-medium">
+                ✓ Publisher ID terdeteksi: {publisherId}
+              </span>
             ) : scriptRaw ? (
-              <span className="text-red-300">⚠ Publisher ID (ca-pub-...) tidak ditemukan di kode yang ditempel — cek lagi kodenya</span>
+              <span className="text-[var(--admin-danger)] font-medium">
+                ⚠ Publisher ID (ca-pub-...) tidak ditemukan di kode yang ditempel — cek lagi kodenya
+              </span>
             ) : (
-              <span className="text-white/40">Tempel PERSIS kode yang dikasih Google, jangan diedit manual</span>
+              <span className="text-[var(--admin-text-muted)]">
+                Tempel PERSIS kode yang diberikan Google, jangan diedit manual
+              </span>
             )}
           </p>
         </div>
       </div>
 
-      <div className="rounded-xl border border-white/10 bg-white/5 p-5 text-sm text-white/60 space-y-1">
+      <div className="admin-card p-5 text-sm text-[var(--admin-text-secondary)] space-y-1">
         <p>
-          <strong className="text-white/80">Status saat ini:</strong>{' '}
+          <strong className="text-[var(--admin-text)]">Status saat ini:</strong>{' '}
           {publisherId ? (
-            <span className="text-aqua-glow">Aktif — script akan otomatis dimuat di semua halaman publik</span>
+            <span className="text-[var(--admin-accent-text)] font-medium">
+              Aktif — script akan otomatis dimuat di halaman konten publik
+            </span>
           ) : (
-            <span className="text-white/40">Belum aktif — belum ada Publisher ID tersimpan</span>
+            <span className="text-[var(--admin-text-muted)]">
+              Belum aktif — belum ada Publisher ID tersimpan
+            </span>
           )}
         </p>
-        <p className="text-xs text-white/40">
+        <p className="text-xs text-[var(--admin-text-muted)]">
           Perubahan di sini langsung berlaku di frontend tanpa perlu deploy ulang — cukup refresh halaman situs.
         </p>
       </div>

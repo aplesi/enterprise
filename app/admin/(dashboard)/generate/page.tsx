@@ -60,10 +60,10 @@ interface PublishApiResponse {
 }
 
 function getCharCountColor(length: number, max: number): string {
-  if (length === 0) return 'text-white/40'
-  if (length > max) return 'text-red-400 font-semibold'
-  if (length > max * 0.9) return 'text-amber-400 font-semibold'
-  return 'text-aqua-glow'
+  if (length === 0) return 'text-[var(--admin-text-muted)]'
+  if (length > max) return 'text-[var(--admin-danger)] font-semibold'
+  if (length > max * 0.9) return 'text-[var(--admin-warning-text)] font-semibold'
+  return 'text-[var(--admin-accent-text)]'
 }
 
 export default function GeneratePage() {
@@ -231,29 +231,32 @@ export default function GeneratePage() {
   }
 
   return (
-    <div className="w-full space-y-6">
+    <div className="max-w-5xl mx-auto space-y-6 pb-16">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-white">Generate Artikel dengan AI</h1>
-        <p className="text-white/60 text-sm mt-1">
-          Powered by Groq (LLaMA 3.3 70B) + AI Image &amp; Cloudinary Storage — tersimpan langsung ke Cloudflare D1
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--admin-text)] flex items-center gap-2.5">
+          <Sparkles className="h-6 w-6 text-[var(--admin-accent-text)]" />
+          Generate Artikel dengan AI
+        </h1>
+        <p className="text-sm text-[var(--admin-text-secondary)] mt-1">
+          Ditenagai Groq AI (LLaMA 3.3 70B) + AI Image &amp; Cloudinary Storage — tersimpan langsung ke Cloudflare D1.
         </p>
       </div>
 
-      {/* Input Generator */}
-      <div className="rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl space-y-5">
+      {/* Konfigurasi Generator */}
+      <div className="admin-card p-6 space-y-5">
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
-            Topik Artikel *
+          <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] mb-2">
+            Topik Artikel <span className="text-[var(--admin-danger)]">*</span>
           </label>
           <input
             type="text"
             value={topik}
             onChange={(e) => setTopik(e.target.value)}
             placeholder="cth: cara budidaya ikan nila untuk pemula"
-            className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+            className="admin-input w-full text-sm"
           />
-          <div className="flex flex-wrap gap-2 mt-3">
-            <div className="flex items-center gap-1.5 text-xs text-white/50">
+          <div className="flex flex-wrap items-center gap-2 mt-3">
+            <div className="flex items-center gap-1.5 text-xs text-[var(--admin-text-muted)]">
               <Lightbulb className="h-3.5 w-3.5" />
               <span>Saran:</span>
             </div>
@@ -262,7 +265,7 @@ export default function GeneratePage() {
                 key={s}
                 type="button"
                 onClick={() => setTopik(s)}
-                className="text-xs bg-white/10 hover:bg-aqua-glow/20 hover:text-aqua-glow text-white/70 px-2.5 py-1 rounded-full transition-all"
+                className="text-xs rounded-full border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-2.5 py-1 text-[var(--admin-text-secondary)] hover:border-[var(--admin-accent)] hover:text-[var(--admin-accent-text)] transition-colors"
               >
                 {s}
               </button>
@@ -272,53 +275,55 @@ export default function GeneratePage() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] mb-2">
               Kategori
             </label>
             <select
               value={kategori}
               onChange={(e) => setKategori(e.target.value)}
-              className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+              className="admin-input w-full text-sm"
             >
               {KATEGORI_LIST.map((k) => (
-                <option key={k} value={k} className="bg-navy-deep text-white">{k}</option>
+                <option key={k} value={k}>
+                  {k}
+                </option>
               ))}
             </select>
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] mb-2">
               Panjang Artikel
             </label>
             <select
               value={panjang}
               onChange={(e) => setPanjang(e.target.value as typeof panjang)}
-              className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+              className="admin-input w-full text-sm"
             >
-              <option value="pendek" className="bg-navy-deep text-white">Pendek (500-700 kata)</option>
-              <option value="sedang" className="bg-navy-deep text-white">Sedang (1000-1500 kata)</option>
-              <option value="panjang" className="bg-navy-deep text-white">Panjang (2000-2500 kata)</option>
+              <option value="pendek">Pendek (500–700 kata)</option>
+              <option value="sedang">Sedang (1000–1500 kata)</option>
+              <option value="panjang">Panjang (2000–2500 kata)</option>
             </select>
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] mb-2">
               Gaya Penulisan
             </label>
             <select
               value={tone}
               onChange={(e) => setTone(e.target.value as typeof tone)}
-              className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+              className="admin-input w-full text-sm"
             >
-              <option value="informatif" className="bg-navy-deep text-white">Informatif</option>
-              <option value="tutorial" className="bg-navy-deep text-white">Tutorial Step-by-Step</option>
-              <option value="berita" className="bg-navy-deep text-white">Berita / News</option>
+              <option value="informatif">Informatif</option>
+              <option value="tutorial">Tutorial Step-by-Step</option>
+              <option value="berita">Berita / Analisis</option>
             </select>
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
+          <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] mb-2">
             Keywords (pisah dengan koma)
           </label>
           <input
@@ -326,37 +331,34 @@ export default function GeneratePage() {
             value={keywords}
             onChange={(e) => setKeywords(e.target.value)}
             placeholder="cth: ikan nila, budidaya ikan, kolam terpal"
-            className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+            className="admin-input w-full text-sm"
           />
         </div>
 
-        <div className="flex items-center gap-3">
+        <label className="flex items-center gap-2.5 text-sm text-[var(--admin-text-secondary)] cursor-pointer select-none">
           <input
             type="checkbox"
-            id="generateGambar"
             checked={generateGambar}
             onChange={(e) => setGenerateGambar(e.target.checked)}
-            className="w-4 h-4 rounded accent-aqua-glow"
+            className="h-4 w-4 rounded accent-[var(--admin-accent)]"
           />
-          <label htmlFor="generateGambar" className="text-sm text-white/70 font-semibold">
-            Generate gambar otomatis (disimpan ke Cloudinary — bisa diganti foto sendiri setelah generate)
-          </label>
-        </div>
+          <span>Generate gambar otomatis (disimpan ke Cloudinary — bisa diganti foto sendiri setelah generate)</span>
+        </label>
 
         <button
           type="button"
           onClick={handleGenerate}
           disabled={loading || !topik.trim()}
-          className="flex w-full items-center justify-center gap-2 rounded-lg gradient-aqua px-6 py-3 font-bold text-white shadow-glow hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+          className="admin-btn-primary w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {loading ? (
             <>
-              <Loader2 className="h-5 w-5 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" />
               {loadingStep || 'Generating...'}
             </>
           ) : (
             <>
-              <Sparkles className="h-5 w-5" />
+              <Sparkles className="h-4 w-4" />
               Generate Artikel Sekarang
             </>
           )}
@@ -365,7 +367,7 @@ export default function GeneratePage() {
 
       {/* Error Alert */}
       {error && (
-        <div className="flex items-start gap-3 rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-300">
+        <div className="flex items-start gap-3 rounded-xl border border-[var(--admin-danger)] bg-[var(--admin-danger-soft)] p-4 text-sm text-[var(--admin-danger)]">
           <XCircle className="h-5 w-5 shrink-0 mt-0.5" />
           <span>{error}</span>
         </div>
@@ -373,28 +375,27 @@ export default function GeneratePage() {
 
       {/* Hasil & Review */}
       {hasil && (
-        <div className="rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl space-y-6">
-          {/* Header Panel Hasil */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+        <div className="admin-card p-6 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--admin-border)]">
             <div>
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-aqua-glow" />
-                <h2 className="text-lg font-bold text-white">Review &amp; Edit Artikel Sebelum Simpan</h2>
+                <CheckCircle2 className="h-5 w-5 text-[var(--admin-accent-text)]" />
+                <h2 className="text-lg font-bold text-[var(--admin-text)]">Review &amp; Edit Artikel Sebelum Simpan</h2>
               </div>
-              <p className="text-xs text-white/50 mt-1">
+              <p className="text-xs text-[var(--admin-text-secondary)] mt-1">
                 Periksa judul, gambar Cloudinary, penulis, status (disarankan Draft untuk review editorial), dan konten sebelum disimpan ke Cloudflare D1.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {savedInfo ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3.5 py-1.5 text-xs font-bold text-emerald-300">
+                <>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--admin-accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--admin-accent-text)]">
                     <CheckCircle2 className="h-4 w-4" />
                     {savedInfo.status === 'published' ? 'Telah Dipublikasikan' : 'Tersimpan sebagai Draft'}
                   </span>
                   <Link
                     href={`/admin/artikel/${hasil.slug}`}
-                    className="inline-flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold text-white"
+                    className="admin-btn-secondary inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold"
                   >
                     Buka Editor
                   </Link>
@@ -402,19 +403,19 @@ export default function GeneratePage() {
                     <Link
                       href={`/artikel/${hasil.slug}`}
                       target="_blank"
-                      className="inline-flex items-center gap-1 rounded-lg bg-aqua-glow/20 hover:bg-aqua-glow/30 px-3 py-1.5 text-xs font-semibold text-aqua-glow"
+                      className="admin-btn-primary inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                       Lihat Live
                     </Link>
                   )}
-                </div>
+                </>
               ) : (
                 <button
                   type="button"
                   onClick={handlePublish}
                   disabled={loading}
-                  className="flex items-center gap-2 rounded-lg gradient-aqua px-5 py-2.5 text-sm font-bold text-white shadow-glow hover:opacity-90 transition-opacity disabled:opacity-50"
+                  className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
                 >
                   {loading ? (
                     <>
@@ -437,8 +438,8 @@ export default function GeneratePage() {
             </div>
           </div>
 
-          {/* Gambar Utama — Cloudinary Uploader (ganti gambar AI atau upload foto sendiri) */}
-          <div className="rounded-xl border border-white/10 bg-black/15 p-4">
+          {/* Gambar Utama Cloudinary */}
+          <div className="admin-card-muted p-4">
             <CloudinaryImageUploader
               value={hasil.gambarUrl || ''}
               previewUrl={hasil.previewUrl}
@@ -460,72 +461,67 @@ export default function GeneratePage() {
             />
           </div>
 
-          {/* Judul Artikel */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold uppercase tracking-wider text-white/70 flex items-center gap-1.5">
-                <FileEdit className="h-3.5 w-3.5 text-aqua-glow" />
-                Judul Artikel *
-              </label>
-              <span className="text-xs text-white/40">{hasil.judul.length} karakter</span>
+          {/* Judul & Slug */}
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] flex items-center gap-1.5">
+                  <FileEdit className="h-3.5 w-3.5 text-[var(--admin-accent-text)]" />
+                  Judul Artikel *
+                </label>
+                <span className="text-xs text-[var(--admin-text-muted)]">{hasil.judul.length} karakter</span>
+              </div>
+              <input
+                type="text"
+                value={hasil.judul}
+                onChange={(e) => setHasil({ ...hasil, judul: e.target.value })}
+                placeholder="Judul artikel utama..."
+                className="admin-input w-full text-base font-medium"
+              />
             </div>
-            <input
-              type="text"
-              value={hasil.judul}
-              onChange={(e) => setHasil({ ...hasil, judul: e.target.value })}
-              placeholder="Judul artikel utama..."
-              className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-base font-semibold text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
-            />
-          </div>
 
-          {/* Slug URL */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold uppercase tracking-wider text-white/70 flex items-center gap-1.5">
-                <Globe className="h-3.5 w-3.5 text-aqua-glow" />
-                Slug URL (Permalink) *
-              </label>
-              <span className="text-xs text-white/40 font-mono">/artikel/{hasil.slug}</span>
-            </div>
-            <div className="flex rounded-lg border border-white/15 bg-white/5 focus-within:border-aqua-glow/60 focus-within:bg-white/10 transition-all overflow-hidden">
-              <span className="px-3.5 py-2.5 text-xs text-white/40 bg-white/5 border-r border-white/10 select-none flex items-center font-mono">
-                /artikel/
-              </span>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] flex items-center gap-1.5">
+                  <Globe className="h-3.5 w-3.5 text-[var(--admin-accent-text)]" />
+                  Slug URL (Permalink) *
+                </label>
+                <span className="text-xs text-[var(--admin-text-muted)] font-mono">/artikel/{hasil.slug}</span>
+              </div>
               <input
                 type="text"
                 value={hasil.slug}
                 onChange={(e) => setHasil({ ...hasil, slug: slugify(e.target.value) })}
                 placeholder="slug-url-artikel"
-                className="w-full bg-transparent px-3.5 py-2.5 text-sm text-white placeholder:text-white/40 font-mono focus:outline-none"
+                className="admin-input w-full text-sm font-mono"
               />
             </div>
-          </div>
 
-          {/* Ringkasan */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold uppercase tracking-wider text-white/70">
-                Ringkasan (Excerpt) *
-              </label>
-              <span className={`text-xs ${getCharCountColor(hasil.ringkasan.length, 160)}`}>
-                {hasil.ringkasan.length}/160 karakter
-              </span>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)]">
+                  Ringkasan (Excerpt) *
+                </label>
+                <span className={`text-xs ${getCharCountColor(hasil.ringkasan.length, 160)}`}>
+                  {hasil.ringkasan.length}/160 karakter
+                </span>
+              </div>
+              <textarea
+                rows={3}
+                value={hasil.ringkasan}
+                onChange={(e) => setHasil({ ...hasil, ringkasan: e.target.value })}
+                placeholder="Ringkasan singkat artikel max 160 karakter..."
+                className="admin-input w-full text-sm resize-y"
+              />
             </div>
-            <textarea
-              rows={3}
-              value={hasil.ringkasan}
-              onChange={(e) => setHasil({ ...hasil, ringkasan: e.target.value })}
-              placeholder="Ringkasan singkat artikel max 160 karakter..."
-              className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white/90 leading-relaxed placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all resize-y"
-            />
           </div>
 
           {/* SEO Metadata */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-bold uppercase tracking-wider text-white/70">
-                  SEO Title (Google SERP)
+                <label className="text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)]">
+                  SEO Title
                 </label>
                 <span className={`text-xs ${getCharCountColor(hasil.seoTitle.length, 60)}`}>
                   {hasil.seoTitle.length}/60 karakter
@@ -536,13 +532,13 @@ export default function GeneratePage() {
                 value={hasil.seoTitle}
                 onChange={(e) => setHasil({ ...hasil, seoTitle: e.target.value })}
                 placeholder="Judul SEO untuk Google Search..."
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                className="admin-input w-full text-sm"
               />
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-bold uppercase tracking-wider text-white/70">
+                <label className="text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)]">
                   SEO Description
                 </label>
                 <span className={`text-xs ${getCharCountColor(hasil.seoDesc.length, 160)}`}>
@@ -554,24 +550,24 @@ export default function GeneratePage() {
                 value={hasil.seoDesc}
                 onChange={(e) => setHasil({ ...hasil, seoDesc: e.target.value })}
                 placeholder="Meta description untuk Google Search..."
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-sm text-white/90 placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all resize-y"
+                className="admin-input w-full text-sm resize-y"
               />
             </div>
           </div>
 
           {/* Kategori, Penulis & Status */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] mb-2">
                 Kategori
               </label>
               <select
                 value={kategori}
                 onChange={(e) => setKategori(e.target.value)}
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                className="admin-input w-full text-sm"
               >
                 {KATEGORI_LIST.map((k) => (
-                  <option key={k} value={k} className="bg-navy-deep text-white">
+                  <option key={k} value={k}>
                     {k}
                   </option>
                 ))}
@@ -579,17 +575,17 @@ export default function GeneratePage() {
             </div>
 
             <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-white/70 mb-2 flex items-center gap-1.5">
-                <User className="h-3.5 w-3.5 text-aqua-glow" />
+              <label className="text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] mb-2 flex items-center gap-1.5">
+                <User className="h-3.5 w-3.5 text-[var(--admin-accent-text)]" />
                 Penulis / Editor
               </label>
               <select
                 value={penulis}
                 onChange={(e) => setPenulis(e.target.value)}
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                className="admin-input w-full text-sm"
               >
                 {PENULIS_LIST.map((p) => (
-                  <option key={p.slug} value={p.nama} className="bg-navy-deep text-white">
+                  <option key={p.slug} value={p.nama}>
                     {p.nama}
                   </option>
                 ))}
@@ -597,37 +593,37 @@ export default function GeneratePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] mb-2">
                 Status Simpan
               </label>
               <select
                 value={statusSimpan}
                 onChange={(e) => setStatusSimpan(e.target.value as 'draft' | 'published')}
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                className="admin-input w-full text-sm"
               >
-                <option value="draft" className="bg-navy-deep text-white">Draft (Review Dulu — Direkomendasikan)</option>
-                <option value="published" className="bg-navy-deep text-white">Published (Terbit Langsung)</option>
+                <option value="draft">Draft (Review Dulu — Direkomendasikan)</option>
+                <option value="published">Published (Terbit Langsung)</option>
               </select>
             </div>
           </div>
 
           {/* Tags Editor */}
           <div className="space-y-2">
-            <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)]">
               Tags Artikel (Tekan Enter atau tanda koma)
             </label>
-            <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-lg border border-white/15 bg-white/5 focus-within:border-aqua-glow/60 focus-within:bg-white/10 transition-all min-h-[46px]">
+            <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-lg border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] min-h-[44px]">
               {(hasil.tags || []).map((tag) => (
                 <span
                   key={tag}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-aqua-glow/20 border border-aqua-glow/30 px-3 py-1 text-xs font-bold text-aqua-glow"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--admin-accent-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--admin-accent-text)]"
                 >
                   <Hash className="h-3 w-3" />
                   {tag}
                   <button
                     type="button"
                     onClick={() => handleRemoveTag(tag)}
-                    className="hover:text-white transition-colors"
+                    className="hover:opacity-75 transition-opacity"
                     title={`Hapus tag ${tag}`}
                   >
                     <X className="h-3 w-3" />
@@ -646,13 +642,14 @@ export default function GeneratePage() {
                     }
                   }}
                   placeholder="Tambah tag baru..."
-                  className="w-full bg-transparent text-xs text-white placeholder:text-white/40 focus:outline-none px-1"
+                  className="w-full bg-transparent text-xs text-[var(--admin-text)] placeholder:text-[var(--admin-text-muted)] focus:outline-none px-1"
                 />
                 {newTagInput.trim() && (
                   <button
                     type="button"
                     onClick={handleAddTag}
-                    className="text-xs text-aqua-glow hover:text-white px-2 py-0.5 rounded bg-white/10"
+                    className="admin-btn-secondary p-1"
+                    title="Tambahkan tag"
                   >
                     <Plus className="h-3 w-3" />
                   </button>
@@ -661,25 +658,25 @@ export default function GeneratePage() {
             </div>
           </div>
 
-          {/* Markdown Content Editor & Preview */}
+          {/* Markdown Content Preview & Raw Editor */}
           <div className="space-y-3 pt-2">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-2">
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-bold uppercase tracking-wider text-white/70">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--admin-border)] pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)]">
                   Konten Artikel
                 </span>
-                <span className="text-xs text-aqua-glow font-mono bg-aqua-glow/10 px-2 py-0.5 rounded">
+                <span className="text-xs font-mono rounded-md bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)] px-2 py-0.5 font-medium">
                   {wordCount} kata
                 </span>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="inline-flex rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] p-0.5">
                 <button
                   type="button"
                   onClick={() => setPreviewMode('preview')}
-                  className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
                     previewMode === 'preview'
-                      ? 'bg-aqua-glow/20 text-aqua-glow'
-                      : 'bg-white/5 text-white/40 hover:text-white/60'
+                      ? 'bg-[var(--admin-surface)] text-[var(--admin-text)] shadow-sm'
+                      : 'text-[var(--admin-text-secondary)] hover:text-[var(--admin-text)]'
                   }`}
                 >
                   <Eye className="h-3.5 w-3.5" />
@@ -688,10 +685,10 @@ export default function GeneratePage() {
                 <button
                   type="button"
                   onClick={() => setPreviewMode('raw')}
-                  className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
                     previewMode === 'raw'
-                      ? 'bg-aqua-glow/20 text-aqua-glow'
-                      : 'bg-white/5 text-white/40 hover:text-white/60'
+                      ? 'bg-[var(--admin-surface)] text-[var(--admin-text)] shadow-sm'
+                      : 'text-[var(--admin-text-secondary)] hover:text-[var(--admin-text)]'
                   }`}
                 >
                   <Code className="h-3.5 w-3.5" />
@@ -702,7 +699,7 @@ export default function GeneratePage() {
 
             {previewMode === 'preview' ? (
               <div
-                className="prose prose-invert prose-sm max-w-none rounded-lg border border-white/15 bg-white/5 p-6 text-white [&_h1]:text-white [&_h2]:text-white [&_h3]:text-white [&_h4]:text-white [&_p]:text-white [&_li]:text-white [&_strong]:text-white [&_th]:text-white [&_td]:text-white overflow-y-auto max-h-[550px]"
+                className="prose prose-sm max-w-none rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] p-6 overflow-y-auto max-h-[550px]"
                 dangerouslySetInnerHTML={{ __html: previewHtml }}
               />
             ) : (
@@ -710,12 +707,12 @@ export default function GeneratePage() {
                 <textarea
                   value={hasil.konten}
                   onChange={(e) => setHasil({ ...hasil, konten: e.target.value })}
-                  rows={16}
+                  rows={18}
                   placeholder="Ketik atau edit konten markdown artikel di sini..."
-                  className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-3 font-mono text-xs text-white/90 placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all resize-y leading-relaxed"
+                  className="admin-input w-full font-mono text-xs resize-y leading-relaxed"
                 />
-                <p className="text-[11px] text-white/40 italic">
-                  Tip: Anda dapat mengedit teks, heading, tabel, atau rumus markdown di atas. Beralih ke tab &quot;Preview Render&quot; untuk melihat tampilan visual sebelum disimpan.
+                <p className="text-xs text-[var(--admin-text-muted)]">
+                  Tip: Edit teks, heading, atau tabel di atas lalu beralih ke &quot;Preview Render&quot; untuk memeriksa tampilan sebelum disimpan.
                 </p>
               </div>
             )}

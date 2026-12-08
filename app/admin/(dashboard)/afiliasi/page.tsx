@@ -1,7 +1,19 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { DollarSign, MousePointerClick, Link2, Check, Copy, Edit, Trash2, Lightbulb, Plus, ExternalLink } from 'lucide-react'
+import {
+  DollarSign,
+  MousePointerClick,
+  Link2,
+  Check,
+  Copy,
+  Edit,
+  Trash2,
+  Lightbulb,
+  Plus,
+  ExternalLink,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 interface LinkAfiliasi {
   id: string
@@ -17,17 +29,71 @@ interface LinkAfiliasi {
 }
 
 const PLATFORM_LIST = ['Shopee', 'Bukalapak', 'Blibli', 'Website Sendiri', 'Lainnya']
-const KATEGORI_LIST = ['Pakan', 'Bibit & Induk', 'Peralatan Kolam', 'Obat & Suplemen', 'Buku & Kursus', 'Lainnya']
+const KATEGORI_LIST = [
+  'Pakan',
+  'Bibit & Induk',
+  'Peralatan Kolam',
+  'Obat & Suplemen',
+  'Buku & Kursus',
+  'Lainnya',
+]
 
 const DATA_DEFAULT: LinkAfiliasi[] = [
-  { id: '1', nama: 'Pakan Ikan HiPro-Vite 781', url: 'https://shopee.co.id/xxx', platform: 'Shopee', kategori: 'Pakan', komisiPersen: 5, totalKlik: 234, totalKomisi: 185000, aktif: true, createdAt: '2024-01-15' },
-  { id: '2', nama: 'Benih Ikan Nila Unggul', url: 'https://shopee.co.id/xxx', platform: 'Shopee', kategori: 'Bibit & Induk', komisiPersen: 8, totalKlik: 187, totalKomisi: 320000, aktif: true, createdAt: '2024-01-20' },
-  { id: '3', nama: 'Probiotik EM4 Peternakan', url: 'https://shopee.co.id/xxx', platform: 'Shopee', kategori: 'Obat & Suplemen', komisiPersen: 6, totalKlik: 156, totalKomisi: 125000, aktif: true, createdAt: '2024-02-01' },
-  { id: '4', nama: 'Aerator Kolam 50 Watt', url: 'https://shopee.co.id/xxx', platform: 'Shopee', kategori: 'Peralatan Kolam', komisiPersen: 4, totalKlik: 98, totalKomisi: 210000, aktif: false, createdAt: '2024-02-10' },
+  {
+    id: '1',
+    nama: 'Pakan Ikan HiPro-Vite 781',
+    url: 'https://shopee.co.id/xxx',
+    platform: 'Shopee',
+    kategori: 'Pakan',
+    komisiPersen: 5,
+    totalKlik: 234,
+    totalKomisi: 185000,
+    aktif: true,
+    createdAt: '2024-01-15',
+  },
+  {
+    id: '2',
+    nama: 'Benih Ikan Nila Unggul',
+    url: 'https://shopee.co.id/xxx',
+    platform: 'Shopee',
+    kategori: 'Bibit & Induk',
+    komisiPersen: 8,
+    totalKlik: 187,
+    totalKomisi: 320000,
+    aktif: true,
+    createdAt: '2024-01-20',
+  },
+  {
+    id: '3',
+    nama: 'Probiotik EM4 Peternakan',
+    url: 'https://shopee.co.id/xxx',
+    platform: 'Shopee',
+    kategori: 'Obat & Suplemen',
+    komisiPersen: 6,
+    totalKlik: 156,
+    totalKomisi: 125000,
+    aktif: true,
+    createdAt: '2024-02-01',
+  },
+  {
+    id: '4',
+    nama: 'Aerator Kolam 50 Watt',
+    url: 'https://shopee.co.id/xxx',
+    platform: 'Shopee',
+    kategori: 'Peralatan Kolam',
+    komisiPersen: 4,
+    totalKlik: 98,
+    totalKomisi: 210000,
+    aktif: false,
+    createdAt: '2024-02-10',
+  },
 ]
 
 function slugLink(text: string) {
-  return text.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-')
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '-')
+    .replace(/-+/g, '-')
 }
 
 export default function AfiliasiPage() {
@@ -38,14 +104,17 @@ export default function AfiliasiPage() {
   const [salinId, setSalinId] = useState<string | null>(null)
   const [konfirmasiHapus, setKonfirmasiHapus] = useState<string | null>(null)
   const [form, setForm] = useState({
-    nama: '', url: '', platform: PLATFORM_LIST[0],
-    kategori: KATEGORI_LIST[0], komisiPersen: 5,
+    nama: '',
+    url: '',
+    platform: PLATFORM_LIST[0],
+    kategori: KATEGORI_LIST[0],
+    komisiPersen: 5,
   })
 
   useEffect(() => {
     fetch('/api/afiliasi')
       .then((res) => res.json())
-      .then((data) => {
+      .then((data: { success?: boolean; data?: LinkAfiliasi[] }) => {
         if (data.success && data.data && data.data.length > 0) {
           setLinks(data.data)
         }
@@ -71,71 +140,100 @@ export default function AfiliasiPage() {
     const baru: LinkAfiliasi = {
       id: Date.now().toString(),
       ...form,
-      totalKlik: 0, totalKomisi: 0,
+      totalKlik: 0,
+      totalKomisi: 0,
       aktif: true,
       createdAt: new Date().toISOString().split('T')[0],
     }
-    simpan([...links, baru])
-    setForm({ nama: '', url: '', platform: PLATFORM_LIST[0], kategori: KATEGORI_LIST[0], komisiPersen: 5 })
+    void simpan([...links, baru])
+    setForm({
+      nama: '',
+      url: '',
+      platform: PLATFORM_LIST[0],
+      kategori: KATEGORI_LIST[0],
+      komisiPersen: 5,
+    })
     setModeTambah(false)
   }
 
   function update(id: string) {
-    simpan(links.map(l => l.id === id ? { ...l, ...form } : l))
+    void simpan(links.map((l) => (l.id === id ? { ...l, ...form } : l)))
     setModeEdit(null)
   }
 
   function toggleAktif(id: string) {
-    simpan(links.map(l => l.id === id ? { ...l, aktif: !l.aktif } : l))
+    void simpan(links.map((l) => (l.id === id ? { ...l, aktif: !l.aktif } : l)))
   }
 
   function hapus(id: string) {
-    simpan(links.filter(l => l.id !== id))
+    void simpan(links.filter((l) => l.id !== id))
     setKonfirmasiHapus(null)
   }
 
   function salinLink(link: LinkAfiliasi) {
     const trackingUrl = `https://aplesi.my.id/go/${slugLink(link.nama)}`
-    navigator.clipboard.writeText(trackingUrl)
+    void navigator.clipboard.writeText(trackingUrl)
     setSalinId(link.id)
     setTimeout(() => setSalinId(null), 2000)
   }
 
-  const linkFiltered = filterKategori === 'Semua'
-    ? links
-    : links.filter(l => l.kategori === filterKategori)
+  const linkFiltered =
+    filterKategori === 'Semua' ? links : links.filter((l) => l.kategori === filterKategori)
 
   const totalKomisi = links.reduce((s, l) => s + l.totalKomisi, 0)
   const totalKlik = links.reduce((s, l) => s + l.totalKlik, 0)
-  const linkAktif = links.filter(l => l.aktif).length
+  const linkAktif = links.filter((l) => l.aktif).length
 
   const PLATFORM_WARNA: Record<string, string> = {
-    Shopee: 'bg-accent/20 text-accent border-accent/30',
-    Bukalapak: 'bg-red-400/20 text-red-300 border-red-400/30',
-    Blibli: 'bg-aqua-glow/20 text-aqua-glow border-aqua-glow/30',
-    default: 'bg-white/10 text-white/70 border-white/20',
+    Shopee: 'bg-[var(--admin-warning-soft)] text-[var(--admin-warning-text)]',
+    Bukalapak: 'bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]',
+    Blibli: 'bg-[var(--admin-info-soft)] text-[var(--admin-info-text)]',
+    default: 'bg-[var(--admin-surface-muted)] text-[var(--admin-text-secondary)]',
   }
 
   return (
     <div className="w-full space-y-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-white">Manajemen Afiliasi</h1>
-        <p className="text-white/60 text-sm mt-1">Kelola link afiliasi dan pantau komisi</p>
+        <h1 className="text-xl font-semibold tracking-tight text-[var(--admin-text)]">
+          Manajemen Afiliasi
+        </h1>
+        <p className="text-sm text-[var(--admin-text-secondary)] mt-1">
+          Kelola link afiliasi dan pantau performa klik serta komisi
+        </p>
       </div>
 
       {/* Summary */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
-          { label: 'Total Komisi', value: `Rp ${totalKomisi.toLocaleString('id-ID')}`, icon: DollarSign, warna: 'text-aqua-glow' },
-          { label: 'Total Klik', value: totalKlik.toLocaleString('id-ID'), icon: MousePointerClick, warna: 'text-accent' },
-          { label: 'Link Aktif', value: `${linkAktif}/${links.length}`, icon: Link2, warna: 'text-purple-300' },
-        ].map(s => {
+          {
+            label: 'Total Komisi',
+            value: `Rp ${totalKomisi.toLocaleString('id-ID')}`,
+            icon: DollarSign,
+            warna: 'text-[var(--admin-accent-text)]',
+          },
+          {
+            label: 'Total Klik',
+            value: totalKlik.toLocaleString('id-ID'),
+            icon: MousePointerClick,
+            warna: 'text-[var(--admin-info-text)]',
+          },
+          {
+            label: 'Link Aktif',
+            value: `${linkAktif}/${links.length}`,
+            icon: Link2,
+            warna: 'text-[var(--admin-text)]',
+          },
+        ].map((s) => {
           const Icon = s.icon
           return (
-            <div key={s.label} className="rounded-xl border border-white/10 bg-white/5 p-5 backdrop-blur-xl text-center">
-              <Icon className="h-6 w-6 mx-auto mb-2 text-white/60" />
-              <div className={`text-xl font-bold ${s.warna}`}>{s.value}</div>
-              <div className="text-xs text-white/60 mt-1">{s.label}</div>
+            <div key={s.label} className="admin-card p-5">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-muted)]">
+                  {s.label}
+                </span>
+                <Icon className="h-4 w-4 text-[var(--admin-text-muted)]" />
+              </div>
+              <div className={cn('text-xl font-bold', s.warna)}>{s.value}</div>
             </div>
           )
         })}
@@ -144,98 +242,132 @@ export default function AfiliasiPage() {
       {/* Filter & Tombol Tambah */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex gap-2 flex-wrap">
-          {['Semua', ...KATEGORI_LIST].map(k => (
-            <button
-              key={k}
-              onClick={() => setFilterKategori(k)}
-              className={`px-3 py-1.5 text-sm rounded-lg border font-bold transition-all ${
-                filterKategori === k
-                  ? 'bg-aqua-glow border-aqua-glow text-white'
-                  : 'bg-white/5 text-white/70 border-white/20 hover:border-aqua-glow/40'
-              }`}
-            >
-              {k}
-            </button>
-          ))}
+          {['Semua', ...KATEGORI_LIST].map((k) => {
+            const active = filterKategori === k
+            return (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setFilterKategori(k)}
+                className={cn(
+                  'px-3 py-1.5 text-xs rounded-lg border font-semibold transition-colors',
+                  active
+                    ? 'bg-[var(--admin-accent)] border-[var(--admin-accent)] text-white'
+                    : 'bg-[var(--admin-surface)] border-[var(--admin-border-strong)] text-[var(--admin-text-secondary)] hover:bg-[var(--admin-surface-hover)]'
+                )}
+              >
+                {k}
+              </button>
+            )
+          })}
         </div>
         <button
+          type="button"
           onClick={() => setModeTambah(!modeTambah)}
-          className="flex items-center gap-2 rounded-lg gradient-aqua px-4 py-2 text-sm font-bold text-white shadow-glow hover:opacity-90 transition-opacity"
+          className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm"
         >
           <Plus className="h-4 w-4" />
           Tambah Link Afiliasi
         </button>
       </div>
 
-      {/* Form Tambah */}
+      {/* Panel Tambah */}
       {modeTambah && (
-        <div className="rounded-xl border-2 border-aqua-glow/30 bg-aqua-glow/5 p-5 backdrop-blur-xl space-y-4">
-          <h3 className="font-bold text-white flex items-center gap-2">
-            <Plus className="h-4 w-4" />
+        <div className="admin-card-muted p-5 space-y-4">
+          <h3 className="text-sm font-semibold text-[var(--admin-text)] flex items-center gap-2">
+            <Plus className="h-4 w-4 text-[var(--admin-accent)]" />
             Tambah Link Afiliasi Baru
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">Nama Produk *</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] mb-1.5">
+                Nama Produk *
+              </label>
               <input
                 value={form.nama}
-                onChange={e => setForm({ ...form, nama: e.target.value })}
+                onChange={(e) => setForm({ ...form, nama: e.target.value })}
                 placeholder="cth: Pakan Ikan HiPro-Vite 781"
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                className="admin-input w-full text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">URL Afiliasi *</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] mb-1.5">
+                URL Afiliasi *
+              </label>
               <input
                 value={form.url}
-                onChange={e => setForm({ ...form, url: e.target.value })}
-                placeholder="https://tokopedia.com/xxx?aff=xxx"
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                onChange={(e) => setForm({ ...form, url: e.target.value })}
+                placeholder="https://shopee.co.id/xxx"
+                className="admin-input w-full text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">Platform</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] mb-1.5">
+                Platform
+              </label>
               <select
                 value={form.platform}
-                onChange={e => setForm({ ...form, platform: e.target.value })}
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                onChange={(e) => setForm({ ...form, platform: e.target.value })}
+                className="admin-input w-full text-sm"
               >
-                {PLATFORM_LIST.map(p => <option key={p} className="bg-navy-deep text-white">{p}</option>)}
+                {PLATFORM_LIST.map((p) => (
+                  <option
+                    key={p}
+                    value={p}
+                    className="bg-[var(--admin-surface)] text-[var(--admin-text)]"
+                  >
+                    {p}
+                  </option>
+                ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">Kategori</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] mb-1.5">
+                Kategori
+              </label>
               <select
                 value={form.kategori}
-                onChange={e => setForm({ ...form, kategori: e.target.value })}
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                onChange={(e) => setForm({ ...form, kategori: e.target.value })}
+                className="admin-input w-full text-sm"
               >
-                {KATEGORI_LIST.map(k => <option key={k} className="bg-navy-deep text-white">{k}</option>)}
+                {KATEGORI_LIST.map((k) => (
+                  <option
+                    key={k}
+                    value={k}
+                    className="bg-[var(--admin-surface)] text-[var(--admin-text)]"
+                  >
+                    {k}
+                  </option>
+                ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">Komisi (%)</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] mb-1.5">
+                Komisi (%)
+              </label>
               <input
                 type="number"
                 value={form.komisiPersen}
-                onChange={e => setForm({ ...form, komisiPersen: Number(e.target.value) })}
+                onChange={(e) => setForm({ ...form, komisiPersen: Number(e.target.value) })}
                 min={1}
                 max={100}
-                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+                className="admin-input w-full text-sm"
               />
             </div>
           </div>
           <div className="flex gap-2">
             <button
+              type="button"
               onClick={tambah}
-              className="flex items-center gap-1.5 rounded-lg gradient-aqua px-4 py-2 text-sm font-bold text-white shadow-glow hover:opacity-90 transition-opacity"
+              className="admin-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
             >
               <Check className="h-4 w-4" />
               Simpan
             </button>
             <button
+              type="button"
               onClick={() => setModeTambah(false)}
-              className="rounded-lg border border-white/20 bg-white/5 px-4 py-2 text-sm font-bold text-white/80 hover:bg-white/10 transition-all"
+              className="admin-btn-secondary px-4 py-2 text-sm"
             >
               Batal
             </button>
@@ -244,162 +376,223 @@ export default function AfiliasiPage() {
       )}
 
       {/* Tabel Link */}
-      <div className="rounded-xl border border-white/10 bg-white/5 backdrop-blur-xl overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-white/5 border-b border-white/10">
-            <tr>
-              <th className="text-left px-4 py-3 text-white/70 font-bold">Produk</th>
-              <th className="text-left px-4 py-3 text-white/70 font-bold hidden md:table-cell">Platform</th>
-              <th className="text-right px-4 py-3 text-white/70 font-bold hidden md:table-cell">Klik</th>
-              <th className="text-right px-4 py-3 text-white/70 font-bold hidden md:table-cell">Komisi</th>
-              <th className="text-center px-4 py-3 text-white/70 font-bold">Status</th>
-              <th className="text-center px-4 py-3 text-white/70 font-bold">Aksi</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-white/10">
-            {linkFiltered.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="text-center py-10 text-white/40">
-                  <Link2 className="h-10 w-10 mx-auto mb-2 text-white/30" />
-                  Belum ada link afiliasi
-                </td>
+      <div className="admin-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="admin-table w-full text-sm">
+            <thead>
+              <tr className="border-b border-[var(--admin-border)] bg-[var(--admin-surface-muted)]">
+                <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)]">
+                  Produk
+                </th>
+                <th className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] hidden md:table-cell">
+                  Platform
+                </th>
+                <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] hidden md:table-cell">
+                  Klik
+                </th>
+                <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)] hidden md:table-cell">
+                  Komisi
+                </th>
+                <th className="text-center px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)]">
+                  Status
+                </th>
+                <th className="text-center px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--admin-text-secondary)]">
+                  Aksi
+                </th>
               </tr>
-            ) : linkFiltered.map(link => (
-              <tr key={link.id} className={`hover:bg-white/5 transition-colors ${!link.aktif ? 'opacity-50' : ''}`}>
-                <td className="px-4 py-3">
-                  {modeEdit === link.id ? (
-                    <div className="space-y-2">
-                      <input
-                        value={form.nama}
-                        onChange={e => setForm({ ...form, nama: e.target.value })}
-                        className="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-white focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
-                      />
-                      <input
-                        value={form.url}
-                        onChange={e => setForm({ ...form, url: e.target.value })}
-                        className="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
-                        placeholder="URL"
-                      />
-                      <div className="flex gap-1">
-                        <button
-                          onClick={() => update(link.id)}
-                          className="flex items-center gap-1 rounded-lg gradient-aqua px-2 py-1 text-xs font-bold text-white shadow-glow hover:opacity-90 transition-opacity"
-                        >
-                          <Check className="h-3 w-3" />
-                          Simpan
-                        </button>
-                        <button
-                          onClick={() => setModeEdit(null)}
-                          className="rounded-lg border border-white/20 bg-white/5 px-2 py-1 text-xs font-bold text-white/80 hover:bg-white/10 transition-all"
-                        >
-                          Batal
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div>
-                      <div className="font-semibold text-white line-clamp-1">{link.nama}</div>
-                      <div className="text-xs text-white/40 mt-0.5">{link.kategori} · {link.komisiPersen}% komisi</div>
-                      <a
-                        href={link.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs text-aqua-glow hover:underline truncate flex items-center gap-1 max-w-xs mt-0.5"
-                      >
-                        <ExternalLink className="h-3 w-3" />
-                        {link.url}
-                      </a>
-                    </div>
-                  )}
-                </td>
-                <td className="px-4 py-3 hidden md:table-cell">
-                  <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${PLATFORM_WARNA[link.platform] || PLATFORM_WARNA.default}`}>
-                    {link.platform}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-right hidden md:table-cell">
-                  <span className="font-bold text-white">{link.totalKlik.toLocaleString('id-ID')}</span>
-                </td>
-                <td className="px-4 py-3 text-right hidden md:table-cell">
-                  <span className="font-bold text-aqua-glow">Rp {link.totalKomisi.toLocaleString('id-ID')}</span>
-                </td>
-                <td className="px-4 py-3 text-center">
-                  <button
-                    onClick={() => toggleAktif(link.id)}
-                    className={`text-xs px-2.5 py-1 rounded-full font-bold transition-all ${
-                      link.aktif ? 'bg-aqua-glow/20 text-aqua-glow' : 'bg-white/10 text-white/50'
-                    }`}
-                  >
-                    {link.aktif ? 'Aktif' : 'Off'}
-                  </button>
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center justify-center gap-1">
-                    <button
-                      onClick={() => salinLink(link)}
-                      className={`flex items-center gap-1 text-xs px-2 py-1 rounded-lg font-bold transition-all ${
-                        salinId === link.id
-                          ? 'bg-aqua-glow/20 text-aqua-glow'
-                          : 'bg-white/10 hover:bg-white/15 text-white/70'
-                      }`}
-                      title="Salin tracking URL"
-                    >
-                      {salinId === link.id ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                    </button>
-                    <button
-                      onClick={() => {
-                        setModeEdit(link.id)
-                        setForm({ nama: link.nama, url: link.url, platform: link.platform, kategori: link.kategori, komisiPersen: link.komisiPersen })
-                      }}
-                      className="bg-white/10 hover:bg-white/15 text-white/70 px-2 py-1 rounded-lg transition-all"
-                    >
-                      <Edit className="h-3.5 w-3.5" />
-                    </button>
-                    {konfirmasiHapus === link.id ? (
-                      <>
-                        <button
-                          onClick={() => hapus(link.id)}
-                          className="text-xs bg-red-500/20 hover:bg-red-500/30 text-red-300 px-2 py-1 rounded-lg font-bold transition-all"
-                        >
-                          Hapus?
-                        </button>
-                        <button
-                          onClick={() => setKonfirmasiHapus(null)}
-                          className="text-xs border border-white/20 bg-white/5 hover:bg-white/10 text-white/80 px-2 py-1 rounded-lg font-bold transition-all"
-                        >
-                          ×
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        onClick={() => setKonfirmasiHapus(link.id)}
-                        className="text-white/40 hover:text-red-300 px-1 py-1 rounded-lg transition-colors"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+            </thead>
+            <tbody className="divide-y divide-[var(--admin-border)]">
+              {linkFiltered.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="text-center py-12 text-[var(--admin-text-muted)]">
+                    <Link2 className="h-9 w-9 mx-auto mb-2 opacity-50" />
+                    Belum ada link afiliasi
+                  </td>
+                </tr>
+              ) : (
+                linkFiltered.map((link) => (
+                  <tr
+                    key={link.id}
+                    className={cn(
+                      'hover:bg-[var(--admin-surface-hover)] transition-colors',
+                      !link.aktif && 'opacity-55'
                     )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                  >
+                    <td className="px-4 py-3">
+                      {modeEdit === link.id ? (
+                        <div className="space-y-2">
+                          <input
+                            value={form.nama}
+                            onChange={(e) => setForm({ ...form, nama: e.target.value })}
+                            className="admin-input w-full text-xs"
+                          />
+                          <input
+                            value={form.url}
+                            onChange={(e) => setForm({ ...form, url: e.target.value })}
+                            className="admin-input w-full text-xs"
+                            placeholder="URL"
+                          />
+                          <div className="flex gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => update(link.id)}
+                              className="admin-btn-primary inline-flex items-center gap-1 px-2.5 py-1 text-xs"
+                            >
+                              <Check className="h-3 w-3" />
+                              Simpan
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setModeEdit(null)}
+                              className="admin-btn-secondary px-2.5 py-1 text-xs"
+                            >
+                              Batal
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div>
+                          <div className="font-medium text-[var(--admin-text)] line-clamp-1">
+                            {link.nama}
+                          </div>
+                          <div className="text-xs text-[var(--admin-text-muted)] mt-0.5">
+                            {link.kategori} · {link.komisiPersen}% komisi
+                          </div>
+                          <a
+                            href={link.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-[var(--admin-accent-text)] hover:underline truncate inline-flex items-center gap-1 max-w-xs mt-0.5"
+                          >
+                            <ExternalLink className="h-3 w-3 shrink-0" />
+                            <span className="truncate">{link.url}</span>
+                          </a>
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 hidden md:table-cell">
+                      <span
+                        className={cn(
+                          'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold',
+                          PLATFORM_WARNA[link.platform] || PLATFORM_WARNA.default
+                        )}
+                      >
+                        {link.platform}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right hidden md:table-cell">
+                      <span className="font-semibold text-[var(--admin-text)]">
+                        {link.totalKlik.toLocaleString('id-ID')}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right hidden md:table-cell">
+                      <span className="font-semibold text-[var(--admin-accent-text)]">
+                        Rp {link.totalKomisi.toLocaleString('id-ID')}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => toggleAktif(link.id)}
+                        className={cn(
+                          'text-xs px-2.5 py-1 rounded-full font-semibold transition-colors',
+                          link.aktif
+                            ? 'bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)]'
+                            : 'bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]'
+                        )}
+                      >
+                        {link.aktif ? 'Aktif' : 'Off'}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => salinLink(link)}
+                          className={cn(
+                            'inline-flex items-center gap-1 text-xs p-1.5 rounded-lg border transition-colors',
+                            salinId === link.id
+                              ? 'border-[var(--admin-accent)]/30 bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)]'
+                              : 'border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-secondary)] hover:bg-[var(--admin-surface-hover)]'
+                          )}
+                          title="Salin tracking URL"
+                        >
+                          {salinId === link.id ? (
+                            <Check className="h-3.5 w-3.5" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setModeEdit(link.id)
+                            setForm({
+                              nama: link.nama,
+                              url: link.url,
+                              platform: link.platform,
+                              kategori: link.kategori,
+                              komisiPersen: link.komisiPersen,
+                            })
+                          }}
+                          className="p-1.5 rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-secondary)] hover:bg-[var(--admin-surface-hover)] hover:text-[var(--admin-text)] transition-colors"
+                          title="Edit link"
+                        >
+                          <Edit className="h-3.5 w-3.5" />
+                        </button>
+                        {konfirmasiHapus === link.id ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => hapus(link.id)}
+                              className="admin-btn-danger text-xs px-2 py-1 font-semibold"
+                            >
+                              Hapus?
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setKonfirmasiHapus(null)}
+                              className="admin-btn-secondary text-xs px-2 py-1"
+                            >
+                              ×
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setKonfirmasiHapus(link.id)}
+                            className="p-1.5 rounded-lg text-[var(--admin-text-muted)] hover:bg-[var(--admin-danger-soft)] hover:text-[var(--admin-danger)] transition-colors"
+                            title="Hapus link"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Info Cara Pakai */}
-      <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-5 text-sm">
+      <div className="rounded-xl border border-[var(--admin-border)] bg-[var(--admin-warning-soft)] p-5 text-sm">
         <div className="flex items-start gap-3">
-          <Lightbulb className="h-5 w-5 text-amber-300 shrink-0 mt-0.5" />
-          <div>
-            <h3 className="font-bold text-white mb-2">Cara Pakai Link Afiliasi di Artikel</h3>
-            <p className="text-white/70 mb-2">
+          <Lightbulb className="h-5 w-5 text-[var(--admin-warning-text)] shrink-0 mt-0.5" />
+          <div className="min-w-0 flex-1">
+            <h3 className="font-semibold text-[var(--admin-text)] mb-1.5">
+              Cara Pakai Link Afiliasi di Artikel
+            </h3>
+            <p className="text-[var(--admin-text-secondary)] mb-2">
               Saat generate artikel, AI akan otomatis menyisipkan link afiliasi yang relevan.
               Atau, salin tracking URL dan tempel manual di konten artikel:
             </p>
-            <code className="block rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-aqua-glow font-mono">
+            <code className="block rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-xs text-[var(--admin-accent-text)] font-mono">
               https://aplesi.my.id/go/nama-produk
             </code>
-            <p className="text-xs text-white/50 mt-2">
+            <p className="text-xs text-[var(--admin-text-muted)] mt-2">
               Tracking URL ini akan redirect ke URL afiliasi asli dan mencatat klik secara otomatis.
             </p>
           </div>

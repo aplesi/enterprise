@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import {
   FileText,
-  Clock,
+  FileEdit,
   Folder,
   Sparkles,
   Calendar,
@@ -13,6 +13,10 @@ import {
   Users,
   KeyRound,
   PenSquare,
+  Settings,
+  CheckCircle2,
+  ArrowRight,
+  ExternalLink,
 } from 'lucide-react'
 import { KATEGORI_LIST } from '@/config/kategori'
 
@@ -20,6 +24,7 @@ interface ArtikelItem {
   slug: string
   judul: string
   kategori: string
+  penulis?: string
   tanggal: string
   status: string
 }
@@ -51,132 +56,143 @@ export default function AdminDashboard() {
 
   const stats = [
     {
-      label: loading ? 'Total Artikel' : `Total Artikel (${draftCount} Draft)`,
-      value: loading ? '...' : totalArtikel,
+      label: 'Total Artikel',
+      value: loading ? '—' : String(totalArtikel),
+      sub: 'Semua status di D1',
       icon: FileText,
       href: '/admin/artikel',
+      tone: 'bg-[var(--admin-info-soft)] text-[var(--admin-info-text)]',
     },
     {
       label: 'Artikel Published',
-      value: loading ? '...' : publishedCount,
-      icon: FileText,
+      value: loading ? '—' : String(publishedCount),
+      sub: 'Tayang di situs publik',
+      icon: CheckCircle2,
       href: '/admin/artikel',
+      tone: 'bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)]',
     },
     {
-      label: 'Mode Auto-Post',
-      value: 'Draft-First',
-      icon: Clock,
-      href: '/admin/jadwal',
+      label: 'Artikel Draft',
+      value: loading ? '—' : String(draftCount),
+      sub: 'Menunggu review editor',
+      icon: FileEdit,
+      href: '/admin/artikel',
+      tone: 'bg-[var(--admin-warning-soft)] text-[var(--admin-warning-text)]',
     },
     {
       label: 'Kategori Aktif',
       value: String(KATEGORI_LIST.length),
+      sub: 'Taksonomi APLESI',
       icon: Folder,
       href: '/admin/kategori',
+      tone: 'bg-[var(--admin-surface-muted)] text-[var(--admin-text-secondary)]',
     },
   ]
 
-  const menuUtama = [
+  const pintasanCepat = [
     {
       href: '/admin/artikel/baru',
       icon: PenSquare,
       judul: 'Tulis Artikel Manual',
-      deskripsi: 'Tulis & terbitkan artikel langsung ke Cloudflare D1 + upload foto Cloudinary',
-      accent: 'border-aqua-glow/40 hover:border-aqua-glow/70',
+      deskripsi: 'Buat artikel langsung ke Cloudflare D1 & upload foto Cloudinary.',
     },
     {
       href: '/admin/generate',
       icon: Sparkles,
       judul: 'Generate Artikel AI',
-      deskripsi: 'Buat draf artikel dengan Groq AI + gambar tersimpan di Cloudinary',
-      accent: 'border-aqua-glow/30 hover:border-aqua-glow/60',
+      deskripsi: 'Susun draf artikel terstruktur dengan Groq AI & gambar Cloudinary.',
     },
     {
-      href: '/admin/jadwal',
-      icon: Calendar,
-      judul: 'Jadwal Auto-Post',
-      deskripsi: 'Kelola antrian topik otomatis ke Cloudflare D1 (Draft)',
-      accent: 'border-accent/30 hover:border-accent/60',
-    },
-    {
-      href: '/admin/kategori',
-      icon: Folder,
-      judul: 'Kategori & Tag',
-      deskripsi: 'Kelola kategori dan tag artikel',
-      accent: 'border-aqua-glow/30 hover:border-aqua-glow/60',
-    },
-    {
-      href: '/admin/analytics',
-      icon: BarChart3,
-      judul: 'Analytics',
-      deskripsi: 'Pantau traffic dan performa artikel',
-      accent: 'border-accent/30 hover:border-accent/60',
-    },
-    {
-      href: '/admin/afiliasi',
-      icon: DollarSign,
-      judul: 'Afiliasi',
-      deskripsi: 'Kelola link afiliasi dan komisi',
-      accent: 'border-aqua-glow/30 hover:border-aqua-glow/60',
-    },
-    {
-      href: '/admin/pengguna',
-      icon: Users,
-      judul: 'Pengguna',
-      deskripsi: 'Kelola editor dan admin (Super Admin only)',
-      accent: 'border-accent/30 hover:border-accent/60',
-    },
-    {
-      href: '/admin/ai-accounts',
-      icon: KeyRound,
-      judul: 'Akun Google AI',
-      deskripsi: 'Kelola akun Google AI Router 24/7, OAuth & cek kuota real-time',
-      accent: 'border-aqua-glow/30 hover:border-aqua-glow/60',
+      href: '/admin/settings',
+      icon: Settings,
+      judul: 'Pengaturan & Integrasi',
+      deskripsi: 'Kelola Groq, Cloudinary, Agen Muse.ai, dan toggle Auto-Publish.',
     },
   ]
 
+  const menuLainnya = [
+    { href: '/admin/jadwal', icon: Calendar, judul: 'Jadwal Auto-Post', deskripsi: 'Antrian topik otomatis ke Draft D1' },
+    { href: '/admin/kategori', icon: Folder, judul: 'Kategori & Tag', deskripsi: 'Kelola taksonomi & tag artikel' },
+    { href: '/admin/analytics', icon: BarChart3, judul: 'Analytics', deskripsi: 'Pantau performa & distribusi konten' },
+    { href: '/admin/afiliasi', icon: DollarSign, judul: 'Afiliasi', deskripsi: 'Kelola link afiliasi & klik' },
+    { href: '/admin/ai-accounts', icon: KeyRound, judul: 'Akun AI Router', deskripsi: 'OAuth & kuota router gambar' },
+    { href: '/admin/pengguna', icon: Users, judul: 'Pengguna', deskripsi: 'Manajemen peran & akses admin' },
+  ]
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-white">Dashboard</h1>
-        <p className="text-white/50 text-xs mt-0.5">
-          Selamat datang di panel admin Aplesi — CMS Cloudflare D1 &amp; Cloudinary
-        </p>
+    <div className="max-w-6xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--admin-text)]">Dashboard</h1>
+          <p className="text-sm text-[var(--admin-text-secondary)] mt-1">
+            Ringkasan operasional CMS APLESI (Cloudflare D1 &amp; Cloudinary).
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link href="/admin/generate" className="admin-btn-secondary inline-flex items-center gap-2 px-3.5 py-2 text-sm">
+            <Sparkles className="h-4 w-4" />
+            Generate AI
+          </Link>
+          <Link href="/admin/artikel/baru" className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm">
+            <PenSquare className="h-4 w-4" />
+            Tulis Artikel
+          </Link>
+        </div>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      {/* Stat Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {stats.map((stat) => {
           const Icon = stat.icon
           return (
             <Link
               key={stat.label}
               href={stat.href}
-              className="rounded-lg border border-white/10 bg-white/5 p-4 backdrop-blur-xl transition-all hover:border-aqua-glow/40 hover:bg-white/10"
+              className="admin-card p-5 transition-colors hover:border-[var(--admin-border-strong)] block"
             >
-              <Icon className="h-4 w-4 text-aqua-glow mb-1.5" />
-              <div className="text-lg font-bold text-white">{stat.value}</div>
-              <div className="text-xs text-white/50 mt-0.5">{stat.label}</div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[var(--admin-text-secondary)]">{stat.label}</span>
+                <div className={`h-8 w-8 rounded-lg flex items-center justify-center ${stat.tone}`}>
+                  <Icon className="h-4 w-4" />
+                </div>
+              </div>
+              <div className="mt-3 text-2xl font-bold tracking-tight text-[var(--admin-text)]">
+                {stat.value}
+              </div>
+              <p className="mt-1 text-xs text-[var(--admin-text-muted)]">{stat.sub}</p>
             </Link>
           )
         })}
       </div>
 
-      {/* Menu Utama */}
-      <div>
-        <h2 className="text-sm font-semibold text-white mb-3">Menu Utama</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {menuUtama.map((menu) => {
-            const Icon = menu.icon
+      {/* Pintasan Utama */}
+      <div className="space-y-3">
+        <h2 className="text-sm font-semibold text-[var(--admin-text)]">Pintasan Cepat</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {pintasanCepat.map((item) => {
+            const Icon = item.icon
             return (
               <Link
-                key={menu.href}
-                href={menu.href}
-                className={`rounded-lg border border-white/10 bg-white/5 p-4 backdrop-blur-xl transition-all hover:border-aqua-glow/40 hover:bg-white/10 ${menu.accent}`}
+                key={item.href}
+                href={item.href}
+                className="admin-card p-5 transition-colors hover:border-[var(--admin-accent)] group flex flex-col justify-between"
               >
-                <Icon className="h-5 w-5 text-white/70 mb-2" />
-                <h3 className="text-sm font-semibold text-white mb-0.5">{menu.judul}</h3>
-                <p className="text-xs text-white/50">{menu.deskripsi}</p>
+                <div>
+                  <div className="h-9 w-9 rounded-lg bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)] flex items-center justify-center mb-3">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <h3 className="text-sm font-semibold text-[var(--admin-text)] group-hover:text-[var(--admin-accent-text)] transition-colors">
+                    {item.judul}
+                  </h3>
+                  <p className="text-xs text-[var(--admin-text-secondary)] mt-1 leading-relaxed">
+                    {item.deskripsi}
+                  </p>
+                </div>
+                <div className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[var(--admin-accent-text)]">
+                  <span>Buka</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                </div>
               </Link>
             )
           })}
@@ -184,59 +200,128 @@ export default function AdminDashboard() {
       </div>
 
       {/* Artikel Terbaru */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-white">Artikel Terbaru</h2>
-          <Link href="/admin/artikel" className="text-aqua-glow text-xs font-medium hover:underline">
+      <div className="admin-card overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--admin-border)]">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--admin-text)]">Artikel Terbaru</h2>
+            <p className="text-xs text-[var(--admin-text-muted)] mt-0.5">
+              5 artikel terakhir yang diperbarui atau ditambahkan ke D1
+            </p>
+          </div>
+          <Link
+            href="/admin/artikel"
+            className="text-xs font-semibold text-[var(--admin-accent-text)] hover:underline inline-flex items-center gap-1"
+          >
             Lihat semua
+            <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
-        <div className="rounded-lg border border-white/10 bg-white/5 backdrop-blur-xl overflow-hidden">
-          <table className="w-full text-xs">
-            <thead className="bg-white/5 border-b border-white/10">
+
+        <div className="overflow-x-auto">
+          <table className="admin-table w-full text-sm">
+            <thead>
               <tr>
-                <th className="text-left px-3 py-2.5 text-white/60 font-medium">Judul</th>
-                <th className="text-left px-3 py-2.5 text-white/60 font-medium hidden md:table-cell">Kategori</th>
-                <th className="text-left px-3 py-2.5 text-white/60 font-medium hidden md:table-cell">Tanggal</th>
-                <th className="text-left px-3 py-2.5 text-white/60 font-medium">Status</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--admin-text-secondary)]">Judul</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-[var(--admin-text-secondary)] hidden md:table-cell">Kategori</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-[var(--admin-text-secondary)] hidden sm:table-cell">Tanggal</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-[var(--admin-text-secondary)]">Status</th>
+                <th className="text-right px-5 py-3 text-xs font-semibold text-[var(--admin-text-secondary)]">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/10">
-              {artikelList.slice(0, 5).map((artikel) => {
-                const isPublished = artikel.status === 'published'
-                return (
-                  <tr key={artikel.slug} className="hover:bg-white/5 transition-colors">
-                    <td className="px-3 py-2.5">
-                      <Link
-                        href={isPublished ? `/artikel/${artikel.slug}` : `/admin/artikel/${artikel.slug}`}
-                        target={isPublished ? '_blank' : undefined}
-                        className="text-white hover:text-aqua-glow font-medium line-clamp-1 transition-colors"
-                      >
-                        {artikel.judul}
-                      </Link>
-                    </td>
-                    <td className="px-3 py-2.5 text-white/50 hidden md:table-cell">
-                      {artikel.kategori}
-                    </td>
-                    <td className="px-3 py-2.5 text-white/50 hidden md:table-cell">
-                      {artikel.tanggal}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                          isPublished
-                            ? 'bg-emerald-400/15 text-emerald-300'
-                            : 'bg-amber-400/15 text-amber-300'
-                        }`}
-                      >
-                        {isPublished ? 'Published' : 'Draft'}
-                      </span>
-                    </td>
-                  </tr>
-                )
-              })}
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={5} className="px-5 py-8 text-center text-xs text-[var(--admin-text-muted)]">
+                    Memuat data artikel...
+                  </td>
+                </tr>
+              ) : artikelList.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-5 py-8 text-center text-xs text-[var(--admin-text-muted)]">
+                    Belum ada artikel tersimpan.
+                  </td>
+                </tr>
+              ) : (
+                artikelList.slice(0, 5).map((artikel) => {
+                  const isPublished = artikel.status === 'published'
+                  return (
+                    <tr key={artikel.slug}>
+                      <td className="px-5 py-3.5">
+                        <Link
+                          href={`/admin/artikel/${artikel.slug}`}
+                          className="font-medium text-[var(--admin-text)] hover:text-[var(--admin-accent-text)] line-clamp-1"
+                        >
+                          {artikel.judul}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-[var(--admin-text-secondary)] hidden md:table-cell">
+                        {artikel.kategori}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-[var(--admin-text-muted)] hidden sm:table-cell whitespace-nowrap">
+                        {artikel.tanggal}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span
+                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                            isPublished
+                              ? 'bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)]'
+                              : 'bg-[var(--admin-warning-soft)] text-[var(--admin-warning-text)]'
+                          }`}
+                        >
+                          {isPublished ? 'Published' : 'Draft'}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
+                          <Link
+                            href={`/admin/artikel/${artikel.slug}`}
+                            className="text-xs font-medium text-[var(--admin-text-secondary)] hover:text-[var(--admin-text)]"
+                          >
+                            Edit
+                          </Link>
+                          {isPublished && (
+                            <Link
+                              href={`/artikel/${artikel.slug}`}
+                              target="_blank"
+                              className="text-[var(--admin-text-muted)] hover:text-[var(--admin-accent-text)]"
+                              title="Lihat di situs"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </Link>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      {/* Menu Pendukung */}
+      <div className="space-y-3">
+        <h2 className="text-sm font-semibold text-[var(--admin-text)]">Modul Lainnya</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {menuLainnya.map((menu) => {
+            const Icon = menu.icon
+            return (
+              <Link
+                key={menu.href}
+                href={menu.href}
+                className="admin-card p-4 flex items-start gap-3 transition-colors hover:border-[var(--admin-border-strong)]"
+              >
+                <div className="h-8 w-8 shrink-0 rounded-lg bg-[var(--admin-surface-muted)] text-[var(--admin-text-secondary)] flex items-center justify-center">
+                  <Icon className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-semibold text-[var(--admin-text)]">{menu.judul}</h3>
+                  <p className="text-xs text-[var(--admin-text-muted)] mt-0.5">{menu.deskripsi}</p>
+                </div>
+              </Link>
+            )
+          })}
         </div>
       </div>
     </div>
