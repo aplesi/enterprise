@@ -26,6 +26,7 @@ import * as kvModule from '@/lib/cloudflare/kv'
 import * as artikelDb from '@/lib/db/artikel'
 import * as d1Module from '@/lib/db/d1'
 import * as qualityCore from '@/lib/quality/engine/core'
+import * as cloudinaryModule from '@/lib/storage/cloudinary'
 import { middleware } from '@/middleware'
 import type { AgentScope, Artikel } from '@/types'
 
@@ -558,7 +559,7 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
           }>
         }
       }
-      expect(listJson.result.tools).toHaveLength(6)
+      expect(listJson.result.tools).toHaveLength(7)
       const names = listJson.result.tools.map((t) => t.name)
       expect(names).toEqual([
         'search_articles',
@@ -567,10 +568,14 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
         'evaluate_article_quality',
         'create_article_draft',
         'generate_draft_image',
+        'upload_draft_image',
       ])
       const draftTool = listJson.result.tools.find((t) => t.name === 'create_article_draft')
       expect(draftTool?.annotations.readOnlyHint).toBe(false)
       expect(draftTool?.annotations.destructiveHint).toBe(false)
+      const uploadTool = listJson.result.tools.find((t) => t.name === 'upload_draft_image')
+      expect(uploadTool?.annotations.readOnlyHint).toBe(false)
+      expect(uploadTool?.annotations.destructiveHint).toBe(false)
 
       // tools/call: list_categories
       const callCatRes = await mcpPost(
@@ -676,6 +681,282 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
         expect.stringContaining(`status = 'published'`),
         expect.arrayContaining(['Manajemen Kolam', '%bioflok%'])
       )
+    })
+  })
+
+  describe('6. Upload Gambar Buatan Agen (upload_draft_image → Cloudinary)', () => {
+    const samplePngBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+    const sampleDataUrl = `data:image/png;base64,${samplePngBase64}`
+
+    const draftArticle: Artikel = {
+      slug: 'draft-jon-bioflok',
+      judul: 'Draft Bioflok Lele Buatan Jon',
+      ringkasan: 'Ringkasan',
+      konten: 'Konten',
+      gambar: '/images/og-default.png',
+      kategori: 'Manajemen Kolam',
+      tags: [],
+      penulis: 'Bujang',
+      tanggal: '2026-12-09',
+      status: 'draft',
+    }
+
+    beforeEach(() => {
+      vi.spyOn(cloudinaryModule, 'getCloudinaryConfig').mockResolvedValue({
+        cloudName: 'aplesi-cloud',
+        apiKey: 'cld-key',
+        apiSecret: 'cld-secret',
+        folder: 'aplesi/artikel',
+      })
+    })
+
+    it('mengunggah gambar buatan agen via JSON dataUrl ke Cloudinary dan update D1', async () => {
+      vi.spyOn(artikelDb, 'getArtikelBySlug').mockResolvedValueOnce(draftArticle)
+      const uploadSpy = vi
+        .spyOn(cloudinaryModule, 'uploadImageToCloudinary')
+        .mockResolvedValueOnce({
+          url: 'https://res.cloudinary.com/aplesi-cloud/image/upload/f_auto,q_auto/aplesi/artikel/draft-jon-bioflok-123.png',
+          secureUrl:
+            'https://res.cloudinary.com/aplesi-cloud/image/upload/aplesi/artikel/draft-jon-bioflok-123.png',
+          publicId: 'aplesi/artikel/draft-jon-bioflok-123',
+          width: 1200,
+          height: 675,
+        })
+      const updateSpy = vi.spyOn(artikelDb, 'updateArtikel').mockResolvedValueOnce(true)
+
+      const req = new NextRequest(
+        'https://aplesi.my.id/api/agent/v1/drafts/draft-jon-bioflok/image',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${TEST_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ dataUrl: sampleDataUrl }),
+        }
+      )
+
+      const res = await draftImagePost(req, {
+        params: Promise.resolve({ slug: 'draft-jon-bioflok' }),
+      })
+      const json = (await res.json()) as {
+        success: boolean
+        data?: {
+          slug: string
+          gambarUrl: string
+          publicId: string
+          width: number
+          height: number
+          source: string
+        }
+      }
+
+      expect(res.status).toBe(200)
+      expect(json.success).toBe(true)
+      expect(json.data?.source).toBe('agent-upload')
+      expect(json.data?.publicId).toBe('aplesi/artikel/draft-jon-bioflok-123')
+      expect(json.data?.width).toBe(1200)
+      expect(json.data?.height).toBe(675)
+      expect(uploadSpy).toHaveBeenCalledWith(
+        expect.any(Uint8Array),
+        expect.objectContaining({
+          folder: 'aplesi/artikel',
+          publicId: expect.stringMatching(/^draft-jon-bioflok-\d+$/),
+          mimeType: 'image/png',
+        })
+      )
+      expect(updateSpy).toHaveBeenCalledWith('draft-jon-bioflok', {
+        gambar: expect.stringContaining('res.cloudinary.com'),
+      })
+    })
+
+    it('mengunggah gambar buatan agen via multipart/form-data ke Cloudinary', async () => {
+      vi.spyOn(artikelDb, 'getArtikelBySlug').mockResolvedValueOnce(draftArticle)
+      vi.spyOn(cloudinaryModule, 'uploadImageToCloudinary').mockResolvedValueOnce({
+        url: 'https://res.cloudinary.com/aplesi-cloud/image/upload/f_auto,q_auto/aplesi/artikel/draft-jon-bioflok-mp.webp',
+        secureUrl:
+          'https://res.cloudinary.com/aplesi-cloud/image/upload/aplesi/artikel/draft-jon-bioflok-mp.webp',
+        publicId: 'aplesi/artikel/draft-jon-bioflok-mp',
+        width: 1280,
+        height: 720,
+      })
+      vi.spyOn(artikelDb, 'updateArtikel').mockResolvedValueOnce(true)
+
+      const formData = new FormData()
+      const fileBytes = Buffer.from(samplePngBase64, 'base64')
+      const file = new File([fileBytes], 'kolam-lele.webp', { type: 'image/webp' })
+      formData.append('file', file)
+
+      const req = new NextRequest(
+        'https://aplesi.my.id/api/agent/v1/drafts/draft-jon-bioflok/image',
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${TEST_API_KEY}` },
+          body: formData,
+        }
+      )
+
+      const res = await draftImagePost(req, {
+        params: Promise.resolve({ slug: 'draft-jon-bioflok' }),
+      })
+      const json = (await res.json()) as {
+        success: boolean
+        data?: { source: string; gambarUrl: string }
+      }
+
+      expect(res.status).toBe(200)
+      expect(json.success).toBe(true)
+      expect(json.data?.source).toBe('agent-upload')
+      expect(json.data?.gambarUrl).toContain('res.cloudinary.com')
+    })
+
+    it('menolak upload gambar untuk artikel published (403)', async () => {
+      vi.spyOn(artikelDb, 'getArtikelBySlug').mockResolvedValueOnce({
+        ...draftArticle,
+        slug: 'artikel-terbit',
+        status: 'published',
+      })
+
+      const req = new NextRequest(
+        'https://aplesi.my.id/api/agent/v1/drafts/artikel-terbit/image',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${TEST_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ dataUrl: sampleDataUrl }),
+        }
+      )
+
+      const res = await draftImagePost(req, {
+        params: Promise.resolve({ slug: 'artikel-terbit' }),
+      })
+      expect(res.status).toBe(403)
+    })
+
+    it('menolak MIME tidak valid (422) dan ukuran gambar > 5 MB (413)', async () => {
+      vi.spyOn(artikelDb, 'getArtikelBySlug').mockResolvedValue(draftArticle)
+
+      // 1. MIME SVG ditolak (422)
+      const svgReq = new NextRequest(
+        'https://aplesi.my.id/api/agent/v1/drafts/draft-jon-bioflok/image',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${TEST_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            dataUrl: `data:image/svg+xml;base64,${Buffer.from('<svg></svg>').toString('base64')}`,
+          }),
+        }
+      )
+      const svgRes = await draftImagePost(svgReq, {
+        params: Promise.resolve({ slug: 'draft-jon-bioflok' }),
+      })
+      expect(svgRes.status).toBe(422)
+
+      // 2. Ukuran > 5 MB via multipart ditolak (413)
+      const oversizedBytes = new Uint8Array(5 * 1024 * 1024 + 128)
+      const bigForm = new FormData()
+      bigForm.append('file', new File([oversizedBytes], 'huge.jpg', { type: 'image/jpeg' }))
+      const bigReq = new NextRequest(
+        'https://aplesi.my.id/api/agent/v1/drafts/draft-jon-bioflok/image',
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${TEST_API_KEY}` },
+          body: bigForm,
+        }
+      )
+      const bigRes = await draftImagePost(bigReq, {
+        params: Promise.resolve({ slug: 'draft-jon-bioflok' }),
+      })
+      expect(bigRes.status).toBe(413)
+    })
+
+    it('menolak upaya SSRF pada imageUrl (HTTP, localhost, IP privat, metadata, IPv6 ::1)', async () => {
+      vi.spyOn(artikelDb, 'getArtikelBySlug').mockResolvedValue(draftArticle)
+
+      const blockedUrls = [
+        'http://example.com/fish.png',
+        'https://localhost/secret.png',
+        'https://127.0.0.1/admin.png',
+        'https://10.0.0.5/internal.png',
+        'https://172.16.0.1/internal.png',
+        'https://192.168.1.1/router.png',
+        'https://169.254.169.254/latest/meta-data/',
+        'https://[::1]/loopback.png',
+      ]
+
+      for (const badUrl of blockedUrls) {
+        // Reset rate-limit key tiap iterasi agar semua URL teruji tanpa terkena 429
+        for (const k of Array.from(kvStore.keys())) {
+          if (k.startsWith('rl:agent:')) kvStore.delete(k)
+        }
+        const req = new NextRequest(
+          'https://aplesi.my.id/api/agent/v1/drafts/draft-jon-bioflok/image',
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${TEST_API_KEY}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ imageUrl: badUrl }),
+          }
+        )
+        const res = await draftImagePost(req, {
+          params: Promise.resolve({ slug: 'draft-jon-bioflok' }),
+        })
+        expect(res.status, `URL seharusnya ditolak: ${badUrl}`).toBe(400)
+      }
+    })
+
+    it('menjalankan tool MCP upload_draft_image untuk artikel draft', async () => {
+      vi.spyOn(artikelDb, 'getArtikelBySlug').mockResolvedValueOnce(draftArticle)
+      vi.spyOn(cloudinaryModule, 'uploadImageToCloudinary').mockResolvedValueOnce({
+        url: 'https://res.cloudinary.com/aplesi-cloud/image/upload/f_auto,q_auto/aplesi/artikel/draft-jon-mcp.png',
+        secureUrl:
+          'https://res.cloudinary.com/aplesi-cloud/image/upload/aplesi/artikel/draft-jon-mcp.png',
+        publicId: 'aplesi/artikel/draft-jon-mcp',
+        width: 1024,
+        height: 576,
+      })
+      vi.spyOn(artikelDb, 'updateArtikel').mockResolvedValueOnce(true)
+
+      const mcpReq = new NextRequest('https://aplesi.my.id/api/agent/mcp', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${TEST_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 99,
+          method: 'tools/call',
+          params: {
+            name: 'upload_draft_image',
+            arguments: {
+              slug: 'draft-jon-bioflok',
+              dataUrl: sampleDataUrl,
+            },
+          },
+        }),
+      })
+
+      const res = await mcpPost(mcpReq)
+      const json = (await res.json()) as {
+        result: {
+          isError: boolean
+          structuredContent: { source: string; publicId: string; gambarUrl: string }
+        }
+      }
+
+      expect(res.status).toBe(200)
+      expect(json.result.isError).toBe(false)
+      expect(json.result.structuredContent.source).toBe('agent-upload')
+      expect(json.result.structuredContent.publicId).toBe('aplesi/artikel/draft-jon-mcp')
     })
   })
 })

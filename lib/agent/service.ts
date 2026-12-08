@@ -26,12 +26,23 @@ import { renderMarkdown } from '@/lib/markdown'
 import { DEFAULT_CONFIG } from '@/lib/quality/engine/config'
 import { evaluateMarkdown } from '@/lib/quality/engine/core'
 import type { QualityReport } from '@/lib/quality/types'
+import { getCloudinaryConfig, uploadImageToCloudinary } from '@/lib/storage/cloudinary'
 import type { AgentDraftInput, AgentDraftResult } from '@/types'
 
 const SITE_URL = 'https://aplesi.my.id'
 export const AGENT_MIN_WORD_COUNT = 800
 export const AGENT_MIN_QUALITY_SCORE = 80
+export const AGENT_IMAGE_MAX_BYTES = 5 * 1024 * 1024 // 5 MB
 const TITLE_DUPLICATE_JACCARD_THRESHOLD = 0.8
+const IMAGE_FETCH_TIMEOUT_MS = 15_000
+const MAX_IMAGE_REDIRECTS = 3
+
+const ALLOWED_IMAGE_MIME_TYPES = new Set<string>([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+])
 
 const LISTING_COLUMNS =
   'slug, judul, ringkasan, gambar, kategori, tags, penulis, tanggal, waktu_baca'
@@ -88,6 +99,25 @@ export interface AgentGenerateDraftImageResult {
   slug: string
   gambarUrl: string
   source: 'ai' | 'placeholder'
+  status: 'draft'
+  adminEditUrl: string
+}
+
+export interface AgentUploadDraftImageInput {
+  slug: string
+  buffer?: ArrayBuffer
+  dataUrl?: string
+  imageUrl?: string
+  mimeType?: string
+}
+
+export interface AgentUploadDraftImageResult {
+  slug: string
+  gambarUrl: string
+  publicId: string
+  width?: number
+  height?: number
+  source: 'agent-upload'
   status: 'draft'
   adminEditUrl: string
 }
@@ -540,6 +570,322 @@ export async function agentGenerateDraftImage(
     slug: artikel.slug,
     gambarUrl: imgResult.url,
     source: imgResult.source,
+    status: 'draft',
+    adminEditUrl: `/admin/artikel/${artikel.slug}`,
+  }
+}
+
+function normalizeMimeType(rawMime: string | null | undefined): string {
+  return (rawMime || '').split(';')[0].trim().toLowerCase()
+}
+
+function assertAllowedImageMime(mimeType: string): void {
+  if (!ALLOWED_IMAGE_MIME_TYPES.has(mimeType)) {
+    throw new AgentServiceError(
+      `Format MIME gambar "${mimeType || 'tidak diketahui'}" tidak didukung. Gunakan image/jpeg, image/png, image/webp, atau image/gif.`,
+      422
+    )
+  }
+}
+
+function assertValidImageSize(byteLength: number): void {
+  if (byteLength <= 0) {
+    throw new AgentServiceError('File gambar kosong (0 bytes).', 400)
+  }
+  if (byteLength > AGENT_IMAGE_MAX_BYTES) {
+    throw new AgentServiceError(
+      `Ukuran gambar (${(byteLength / (1024 * 1024)).toFixed(2)} MB) melebihi batas maksimal 5 MB.`,
+      413
+    )
+  }
+}
+
+function isPrivateOrLocalIpV4(host: string): boolean {
+  const parts = host.split('.')
+  if (parts.length !== 4 || !parts.every((p) => /^\d+$/.test(p))) {
+    return false
+  }
+  const nums = parts.map((p) => Number.parseInt(p, 10))
+  if (nums.some((n) => n < 0 || n > 255)) {
+    return true
+  }
+  const [a, b] = nums
+  if (a === 0 || a === 10 || a === 127) return true
+  if (a === 169 && b === 254) return true
+  if (a === 172 && b >= 16 && b <= 31) return true
+  if (a === 192 && b === 168) return true
+  if (a === 100 && b >= 64 && b <= 127) return true
+  return false
+}
+
+function isBlockedSsrfHost(rawHostname: string): boolean {
+  const host = rawHostname.trim().toLowerCase().replace(/^\[|\]$/g, '')
+  if (!host) return true
+
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    return true
+  }
+
+  // Tolak IP obfuscated desimal/hex tanpa titik (mis. 2130706433 / 0x7f000001)
+  if (/^\d+$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) {
+    return true
+  }
+
+  if (isPrivateOrLocalIpV4(host)) {
+    return true
+  }
+
+  // IPv6 loopback, unspecified, unique-local (fc00::/7), link-local (fe80::/10), atau IPv4-mapped
+  if (host.includes(':')) {
+    if (
+      host === '::1' ||
+      host === '::' ||
+      host.startsWith('fc') ||
+      host.startsWith('fd') ||
+      host.startsWith('fe8') ||
+      host.startsWith('fe9') ||
+      host.startsWith('fea') ||
+      host.startsWith('feb') ||
+      host.startsWith('::ffff:')
+    ) {
+      return true
+    }
+  }
+
+  return false
+}
+
+function validatePublicHttpsImageUrl(rawUrl: string): URL {
+  let parsed: URL
+  try {
+    parsed = new URL(rawUrl.trim())
+  } catch {
+    throw new AgentServiceError('Format imageUrl tidak valid.', 400)
+  }
+
+  if (parsed.protocol !== 'https:') {
+    throw new AgentServiceError(
+      'URL gambar wajib menggunakan protokol HTTPS publik (HTTP tidak diizinkan).',
+      400
+    )
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new AgentServiceError('URL gambar tidak boleh menyertakan kredensial.', 400)
+  }
+
+  if (isBlockedSsrfHost(parsed.hostname)) {
+    throw new AgentServiceError(
+      'Host pada imageUrl ditolak oleh proteksi anti-SSRF (localhost/IP privat tidak diizinkan).',
+      400
+    )
+  }
+
+  return parsed
+}
+
+function decodeBase64ToBytes(base64Str: string): Uint8Array {
+  const cleaned = base64Str.replace(/\s+/g, '')
+  if (!cleaned || cleaned.length % 4 === 1 || !/^[A-Za-z0-9+/]+={0,2}$/.test(cleaned)) {
+    throw new AgentServiceError('Data base64 pada dataUrl tidak valid.', 400)
+  }
+
+  if (typeof Buffer !== 'undefined') {
+    const buf = Buffer.from(cleaned, 'base64')
+    return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)
+  }
+
+  const binary = atob(cleaned)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return bytes
+}
+
+function parseImageDataUrl(dataUrl: string): { bytes: Uint8Array; mimeType: string } {
+  const trimmed = dataUrl.trim()
+  const match = trimmed.match(/^data:([^;,\s]+);base64,([\s\S]+)$/i)
+  if (!match) {
+    throw new AgentServiceError(
+      'Format dataUrl tidak valid. Gunakan format data:image/(jpeg|png|webp|gif);base64,...',
+      400
+    )
+  }
+
+  const mimeType = normalizeMimeType(match[1])
+  assertAllowedImageMime(mimeType)
+
+  const bytes = decodeBase64ToBytes(match[2])
+  assertValidImageSize(bytes.byteLength)
+
+  return { bytes, mimeType }
+}
+
+async function fetchExternalHttpsImage(
+  rawUrl: string
+): Promise<{ bytes: Uint8Array; mimeType: string }> {
+  let currentUrl = validatePublicHttpsImageUrl(rawUrl)
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), IMAGE_FETCH_TIMEOUT_MS)
+
+  try {
+    let response: Response | null = null
+
+    for (let hop = 0; hop <= MAX_IMAGE_REDIRECTS; hop += 1) {
+      response = await fetch(currentUrl.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: {
+          Accept: 'image/webp,image/png,image/jpeg,image/gif,*/*;q=0.5',
+        },
+      })
+
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get('location')
+        if (!location) {
+          throw new AgentServiceError('Redirect imageUrl tidak menyertakan header Location.', 422)
+        }
+        if (hop === MAX_IMAGE_REDIRECTS) {
+          throw new AgentServiceError('Terlalu banyak redirect saat mengunduh imageUrl.', 422)
+        }
+        const nextUrl = new URL(location, currentUrl)
+        currentUrl = validatePublicHttpsImageUrl(nextUrl.toString())
+        continue
+      }
+
+      break
+    }
+
+    if (!response || !response.ok) {
+      throw new AgentServiceError(
+        `Gagal mengunduh gambar dari imageUrl (HTTP ${response?.status ?? 'error'}).`,
+        422
+      )
+    }
+
+    const mimeType = normalizeMimeType(response.headers.get('content-type'))
+    assertAllowedImageMime(mimeType)
+
+    const contentLengthHeader = response.headers.get('content-length')
+    if (contentLengthHeader) {
+      const declaredBytes = Number.parseInt(contentLengthHeader, 10)
+      if (Number.isFinite(declaredBytes) && declaredBytes > AGENT_IMAGE_MAX_BYTES) {
+        throw new AgentServiceError('Ukuran gambar melebihi batas maksimal 5 MB.', 413)
+      }
+    }
+
+    const arrayBuffer = await response.arrayBuffer()
+    assertValidImageSize(arrayBuffer.byteLength)
+
+    return {
+      bytes: new Uint8Array(arrayBuffer),
+      mimeType,
+    }
+  } catch (err: unknown) {
+    if (err instanceof AgentServiceError) {
+      throw err
+    }
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new AgentServiceError(
+        'Waktu unduh imageUrl habis (timeout 15 detik).',
+        504
+      )
+    }
+    throw new AgentServiceError('Gagal mengunduh gambar dari URL eksternal.', 422)
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * Mengunggah gambar buatan agen (multipart ArrayBuffer, base64 dataUrl, atau HTTPS imageUrl)
+ * langsung ke Cloudinary lalu memasangkannya pada kolom `gambar` artikel draft di Cloudflare D1.
+ * KETAT: Hanya diizinkan untuk artikel berstatus `draft` (menolak `published` dengan HTTP 403).
+ */
+export async function agentUploadDraftImage(
+  input: AgentUploadDraftImageInput
+): Promise<AgentUploadDraftImageResult> {
+  const cleanSlug = input.slug.trim()
+  if (!cleanSlug) {
+    throw new AgentServiceError('Parameter slug artikel wajib diisi.', 400)
+  }
+
+  const artikel = await getArtikelBySlug(cleanSlug, { includeDrafts: true })
+  if (!artikel) {
+    throw new AgentServiceError(`Artikel dengan slug "${cleanSlug}" tidak ditemukan.`, 404)
+  }
+
+  if (artikel.status !== 'draft') {
+    throw new AgentServiceError(
+      'Unggah gambar melalui agen hanya diizinkan untuk artikel berstatus draft. Artikel yang sudah terbit harus dikelola melalui panel admin.',
+      403
+    )
+  }
+
+  let bytes: Uint8Array
+  let resolvedMime: string
+
+  if (input.buffer !== undefined) {
+    resolvedMime = normalizeMimeType(input.mimeType)
+    assertAllowedImageMime(resolvedMime)
+    assertValidImageSize(input.buffer.byteLength)
+    bytes = new Uint8Array(input.buffer)
+  } else if (input.dataUrl?.trim()) {
+    const parsed = parseImageDataUrl(input.dataUrl)
+    bytes = parsed.bytes
+    resolvedMime = parsed.mimeType
+  } else if (input.imageUrl?.trim()) {
+    const fetched = await fetchExternalHttpsImage(input.imageUrl)
+    bytes = fetched.bytes
+    resolvedMime = fetched.mimeType
+  } else {
+    throw new AgentServiceError(
+      'Wajib menyertakan file gambar (multipart), dataUrl (base64), atau imageUrl (HTTPS).',
+      400
+    )
+  }
+
+  const cloudinaryConfig = await getCloudinaryConfig()
+  const publicId = `${artikel.slug}-${Date.now()}`
+
+  let uploadRes: Awaited<ReturnType<typeof uploadImageToCloudinary>>
+  try {
+    uploadRes = await uploadImageToCloudinary(bytes, {
+      folder: cloudinaryConfig.folder,
+      publicId,
+      mimeType: resolvedMime,
+    })
+  } catch (err: unknown) {
+    const msg =
+      err instanceof Error
+        ? err.message
+        : 'Gagal mengunggah gambar ke Cloudinary.'
+    throw new AgentServiceError(msg, 502)
+  }
+
+  const updated = await updateArtikel(artikel.slug, { gambar: uploadRes.url })
+  if (!updated) {
+    throw new AgentServiceError(
+      'Gagal memperbarui URL gambar artikel di database Cloudflare D1.',
+      500
+    )
+  }
+
+  return {
+    slug: artikel.slug,
+    gambarUrl: uploadRes.url,
+    publicId: uploadRes.publicId,
+    width: uploadRes.width,
+    height: uploadRes.height,
+    source: 'agent-upload',
     status: 'draft',
     adminEditUrl: `/admin/artikel/${artikel.slug}`,
   }

@@ -11,6 +11,7 @@ import {
   agentGetArticle,
   agentListArticles,
   agentListCategories,
+  agentUploadDraftImage,
   AgentServiceError,
 } from '@/lib/agent/service'
 import {
@@ -161,6 +162,32 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
       openWorldHint: false,
     },
   },
+  {
+    name: 'upload_draft_image',
+    description:
+      'Mengunggah gambar buatan agen sendiri (base64 dataUrl atau URL HTTPS publik, maks 5 MB, JPEG/PNG/WebP/GIF) ke Cloudinary dan menempelkannya ke artikel draft di D1. Hanya diizinkan untuk artikel berstatus draft.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        slug: { type: 'string', description: 'Slug artikel berstatus draft.' },
+        dataUrl: {
+          type: 'string',
+          description: 'Gambar dalam format base64 data URI (data:image/webp;base64,...).',
+        },
+        imageUrl: {
+          type: 'string',
+          description: 'URL HTTPS publik gambar buatan agen yang akan diunggah ke Cloudinary.',
+        },
+      },
+      required: ['slug'],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+  },
 ] as const
 
 const TOOL_ACCESS_POLICY: Record<string, { scope: AgentScope; bucket: 'read' | 'write' }> = {
@@ -170,6 +197,7 @@ const TOOL_ACCESS_POLICY: Record<string, { scope: AgentScope; bucket: 'read' | '
   evaluate_article_quality: { scope: 'articles:read', bucket: 'read' },
   create_article_draft: { scope: 'articles:draft', bucket: 'write' },
   generate_draft_image: { scope: 'images:generate', bucket: 'write' },
+  upload_draft_image: { scope: 'images:generate', bucket: 'write' },
 }
 
 function jsonRpcResult(
@@ -388,6 +416,14 @@ export async function POST(req: NextRequest) {
             getOptionalString(toolArgs, 'slug') || '',
             getOptionalString(toolArgs, 'prompt')
           )
+          break
+
+        case 'upload_draft_image':
+          output = await agentUploadDraftImage({
+            slug: getOptionalString(toolArgs, 'slug') || '',
+            dataUrl: getOptionalString(toolArgs, 'dataUrl'),
+            imageUrl: getOptionalString(toolArgs, 'imageUrl'),
+          })
           break
 
         default:
