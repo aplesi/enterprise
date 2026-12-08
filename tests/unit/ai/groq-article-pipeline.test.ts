@@ -244,7 +244,12 @@ describe('POST /api/generate/artikel/publish sanitization & truncation', () => {
     expect(res.status).toBe(200)
     expect(insertSpy).toHaveBeenCalledTimes(1)
 
+    const body = await res.json()
+    expect(body.status).toBe('draft')
+
     const insertedArg: InsertArtikelData = insertSpy.mock.calls[0][0]
+    expect(insertedArg.status).toBe('draft')
+    expect(insertedArg.penulis).toBe('Andi')
     expect(insertedArg.seoTitle).toBeDefined()
     expect((insertedArg.seoTitle || '').length).toBeLessThanOrEqual(60)
     expect((insertedArg.seoDesc || '').length).toBeLessThanOrEqual(160)

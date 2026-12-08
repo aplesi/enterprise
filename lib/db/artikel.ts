@@ -230,6 +230,7 @@ export interface InsertArtikelData {
   tags?: string[]
   penulis?: string
   tanggal: string
+  diperbarui?: string
   seoTitle?: string
   seoDesc?: string
   status?: 'draft' | 'terjadwal' | 'published'
@@ -285,6 +286,8 @@ export async function updateArtikel(
   if (data.tags !== undefined) { fields.push('tags = ?'); values.push(JSON.stringify(data.tags)) }
   if (data.penulis !== undefined) { fields.push('penulis = ?'); values.push(data.penulis) }
   if (data.tanggal !== undefined) { fields.push('tanggal = ?'); values.push(data.tanggal) }
+  if (data.diperbarui !== undefined) { fields.push('diperbarui = ?'); values.push(data.diperbarui) }
+  if (data.waktuBaca !== undefined) { fields.push('waktu_baca = ?'); values.push(data.waktuBaca) }
   if (data.seoTitle !== undefined) { fields.push('seo_title = ?'); values.push(data.seoTitle) }
   if (data.seoDesc !== undefined) { fields.push('seo_desc = ?'); values.push(data.seoDesc) }
   if (data.status !== undefined) { fields.push('status = ?'); values.push(data.status) }

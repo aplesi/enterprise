@@ -1,23 +1,39 @@
 // app/api/generate/artikel/publish/route.ts
-// PERBAIKAN: Hapus fs.writeFileSync() — tidak bisa di Cloudflare Pages serverless
-// Production: hanya commit ke GitHub → CF Pages auto-rebuild
-// Development: tetap bisa simpan lokal via flag IS_DEV
+// CMS D1-First: simpan hasil generate AI langsung ke Cloudflare D1 (0 panggilan GitHub).
+// Default status adalah 'draft' demi keamanan review editorial & kepatuhan Google AdSense.
 
 import { NextRequest, NextResponse } from 'next/server'
-import { simpanArtikelKeGitHub } from '@/lib/db/github'
-import { generateFrontmatter } from '@/lib/utils'
+import { revalidatePath } from 'next/cache'
 import { insertArtikel, generateUniqueSlug } from '@/lib/db/artikel'
 import { renderMarkdown } from '@/lib/markdown'
 import { getContextualAquacultureFallback } from '@/lib/ai/cloudflare-image'
 import { notifySearchEngines } from '@/lib/seo/indexer'
 import { sanitizeLatexMath } from '@/lib/ai/skills/article-writer-skill'
 import { truncateAtWordBoundary } from '@/lib/ai/groq'
+import { cariKategoriByNama } from '@/config/kategori'
+import { slugifyPenulis } from '@/config/penulis'
 import type { GenerateArtikelResponse } from '@/types'
+
+interface PublishArtikelRequest {
+  artikel: GenerateArtikelResponse
+  kategori: string
+  penulis?: string
+  status?: 'draft' | 'published'
+}
+
+function safeRevalidate(paths: string[]): void {
+  for (const p of paths) {
+    try {
+      revalidatePath(p)
+    } catch {
+      // Abaikan bila dipanggil di luar Next.js request context (mis. unit test)
+    }
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
-    const { artikel, kategori }: { artikel: GenerateArtikelResponse; kategori: string } =
-      await req.json()
+    const { artikel, kategori, penulis, status }: PublishArtikelRequest = await req.json()
 
     if (!artikel?.judul || !artikel?.slug || !artikel?.konten) {
       return NextResponse.json(
@@ -31,7 +47,7 @@ export async function POST(req: NextRequest) {
     // Pastikan slug terjamin 100% unik di Cloudflare D1
     const finalSlug = await generateUniqueSlug(artikel.slug)
 
-    // Sanitasi konten & batasi panjang metadata SEO secara deterministik sebelum disimpan ke D1/GitHub
+    // Sanitasi konten & batasi panjang metadata SEO secara deterministik sebelum disimpan ke D1
     const cleanKonten = sanitizeLatexMath(artikel.konten)
     const cleanRingkasan = truncateAtWordBoundary(artikel.ringkasan || '', 160)
     const cleanSeoTitle = truncateAtWordBoundary(artikel.seoTitle || artikel.judul, 60)
@@ -42,94 +58,64 @@ export async function POST(req: NextRequest) {
     const waktuBaca = Math.max(1, Math.ceil(wordCount / 200))
 
     const finalImage = artikel.gambarUrl || getContextualAquacultureFallback(finalSlug)
+    const finalStatus: 'draft' | 'published' = status === 'published' ? 'published' : 'draft'
+    const finalPenulis = typeof penulis === 'string' && penulis.trim() ? penulis.trim() : 'Andi'
 
-    const frontmatter = generateFrontmatter({
-      judul: artikel.judul,
+    // 1. Simpan 100% ke Cloudflare D1 (tanpa commit GitHub)
+    const kontenHtml = renderMarkdown(cleanKonten)
+    await insertArtikel({
       slug: finalSlug,
+      judul: artikel.judul,
       ringkasan: cleanRingkasan,
+      konten: cleanKonten,
+      kontenHtml,
       gambar: finalImage,
       kategori,
       tags: artikel.tags,
-      penulis: 'Tim Redaksi APLESI',
+      penulis: finalPenulis,
       tanggal,
-      waktu_baca: waktuBaca,
-      status: 'published',
+      waktuBaca,
       seoTitle: cleanSeoTitle,
       seoDesc: cleanSeoDesc,
+      status: finalStatus,
     })
 
-    const kontenLengkap = `${frontmatter}\n\n${cleanKonten}`
+    // 2. Revalidate halaman terkait agar konten langsung segar
+    const katInfo = cariKategoriByNama(kategori)
+    const paths = [
+      '/',
+      '/artikel',
+      `/artikel/${finalSlug}`,
+      `/penulis/${slugifyPenulis(finalPenulis)}`,
+      '/sitemap.xml',
+      '/rss.xml',
+    ]
+    if (katInfo) paths.push(`/kategori/${katInfo.slug}`)
+    safeRevalidate(paths)
 
-    // 1. Simpan ke Cloudflare D1 terlebih dahulu (sehingga artikel LANGSUNG LIVE seketika)
-    let d1Success = false
-    try {
-      // Pre-render markdown → HTML sekali di sini (eliminasi react-markdown CPU di render-time)
-      const kontenHtml = renderMarkdown(cleanKonten)
-
-      await insertArtikel({
-        slug: finalSlug,
-        judul: artikel.judul,
-        ringkasan: cleanRingkasan,
-        konten: cleanKonten,
-        kontenHtml,
-        gambar: finalImage,
-        kategori,
-        tags: artikel.tags,
-        penulis: 'Tim Redaksi APLESI',
-        tanggal,
-        waktuBaca,
-        seoTitle: cleanSeoTitle,
-        seoDesc: cleanSeoDesc,
-        status: 'published',
+    // 3. Ping mesin pencari HANYA bila artikel benar-benar berstatus published
+    if (finalStatus === 'published') {
+      const liveArticleUrl = `https://aplesi.my.id/artikel/${finalSlug}`
+      notifySearchEngines(liveArticleUrl).catch((err: unknown) => {
+        console.warn('[Indexer] Gagal trigger ping dari admin publish:', err)
       })
-      d1Success = true
-    } catch (d1err) {
-      console.warn('D1 insert gagal:', d1err)
     }
-
-    // 2. Commit ke GitHub (Auto-deploy & Static Backup)
-    let githubUrl = ''
-    const githubToken = process.env.GITHUB_TOKEN
-    if (githubToken) {
-      try {
-        githubUrl = await simpanArtikelKeGitHub(
-          finalSlug,
-          kontenLengkap,
-          `feat: tambah artikel "${artikel.judul}"`
-        )
-      } catch (ghErr) {
-        console.warn('⚠️ Gagal sinkronisasi ke GitHub repo:', ghErr)
-      }
-    } else {
-      console.warn('ℹ️ GITHUB_TOKEN tidak diset, artikel tersimpan langsung di database D1.')
-    }
-
-    if (!d1Success && !githubUrl) {
-      return NextResponse.json(
-        { success: false, error: 'Gagal menyimpan artikel ke D1 database dan GitHub.' },
-        { status: 500 }
-      )
-    }
-
-    // 3. Instant Search Engine Ping (IndexNow, Google Sitemap, Bing, Perplexity)
-    const liveArticleUrl = `https://aplesi.my.id/artikel/${finalSlug}`
-    notifySearchEngines(liveArticleUrl).catch((err) => {
-      console.warn('[Indexer] Gagal trigger ping dari admin publish:', err)
-    })
 
     return NextResponse.json({
       success: true,
-      message: 'Artikel berhasil dipublish! Langsung muncul di website.',
       url: `/artikel/${finalSlug}`,
-      githubUrl: githubUrl || undefined,
+      status: finalStatus,
+      message:
+        finalStatus === 'published'
+          ? 'Artikel berhasil diterbitkan langsung ke database D1!'
+          : 'Draft artikel berhasil disimpan ke database D1 (menunggu review redaksi).',
     })
-
   } catch (err: unknown) {
     console.error('Publish artikel error:', err)
     return NextResponse.json(
-      { 
-        success: false, 
-        error: err instanceof Error ? err.message : 'Gagal publish artikel' 
+      {
+        success: false,
+        error: err instanceof Error ? err.message : 'Gagal menyimpan artikel ke database D1',
       },
       { status: 500 }
     )

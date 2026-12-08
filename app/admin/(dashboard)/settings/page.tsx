@@ -54,7 +54,7 @@ interface GroqKeyEntry {
   isSet: boolean
 }
 
-const SETTINGS: { grup: string; icon: typeof Cloud; fields: SettingField[] }[] = [
+const SETTINGS: { grup: string; icon: typeof Cloud; deskripsi?: string; fields: SettingField[] }[] = [
   {
     grup: 'Cloudflare',
     icon: Cloud,
@@ -88,34 +88,36 @@ const SETTINGS: { grup: string; icon: typeof Cloud; fields: SettingField[] }[] =
     ],
   },
   {
-    grup: 'GitHub — Auto Publish',
+    grup: 'GitHub — Opsional / Legacy',
     icon: FileCode2,
+    deskripsi:
+      'Opsional / Legacy — CMS artikel dan gambar kini berjalan langsung di Cloudflare D1 + Cloudinary tanpa perlu commit atau deploy ulang GitHub untuk konten.',
     fields: [
       {
         key: 'GITHUB_TOKEN',
-        label: 'GitHub Personal Access Token',
+        label: 'GitHub Personal Access Token (Opsional)',
         placeholder: 'ghp_xxxxxxxxxxxxxxxxxxxx',
         tipe: 'password',
-        required: true,
-        keterangan: 'Untuk auto-commit artikel ke repo. Perlu scope: repo',
+        required: false,
+        keterangan: 'Opsional (legacy). Tidak lagi wajib untuk publikasi artikel maupun gambar.',
         link: 'https://github.com/settings/tokens/new',
-        linkLabel: 'Buat token di GitHub',
+        linkLabel: 'Kelola token di GitHub',
       },
       {
         key: 'GITHUB_OWNER',
-        label: 'GitHub Username',
+        label: 'GitHub Username (Opsional)',
         placeholder: 'username_github_kamu',
         tipe: 'text',
-        required: true,
-        keterangan: 'Username GitHub pemilik repo',
+        required: false,
+        keterangan: 'Opsional (legacy). Hanya untuk kompatibilitas skrip lama.',
       },
       {
         key: 'GITHUB_REPO',
-        label: 'Nama Repository',
+        label: 'Nama Repository (Opsional)',
         placeholder: 'aplesi-enterprise',
         tipe: 'text',
-        required: true,
-        keterangan: 'Nama repo GitHub project ini',
+        required: false,
+        keterangan: 'Opsional (legacy). Deploy kode tetap dijalankan melalui GitHub Actions.',
       },
     ],
   },
@@ -219,6 +221,10 @@ export default function SettingsPage() {
   const [testingImage, setTestingImage] = useState(false)
   const [imageTestResult, setImageTestResult] = useState<AiImageTestResult | null>(null)
   const [isCustomModel, setIsCustomModel] = useState(false)
+
+  // Cloudinary state
+  const [testingCloudinary, setTestingCloudinary] = useState(false)
+  const [cloudinaryTestResult, setCloudinaryTestResult] = useState<{ success: boolean; message: string } | null>(null)
 
   useEffect(() => {
     fetch('/api/settings')
@@ -357,6 +363,75 @@ export default function SettingsPage() {
       })
     } finally {
       setTestingImage(false)
+    }
+  }
+
+  async function testCloudinaryConnection() {
+    setTestingCloudinary(true)
+    setCloudinaryTestResult(null)
+    try {
+      const res = await fetch('/api/settings/test-cloudinary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cloudName: values['CLOUDINARY_CLOUD_NAME'] || undefined,
+          apiKey: values['CLOUDINARY_API_KEY'] || undefined,
+          apiSecret: values['CLOUDINARY_API_SECRET'] || undefined,
+        }),
+      })
+      const data = (await res.json()) as { success?: boolean; message?: string; error?: string }
+      setCloudinaryTestResult({
+        success: Boolean(data.success),
+        message: data.message || data.error || (data.success ? 'Koneksi Cloudinary berhasil!' : 'Koneksi Cloudinary gagal'),
+      })
+    } catch (err: unknown) {
+      setCloudinaryTestResult({
+        success: false,
+        message: err instanceof Error ? err.message : 'Gagal menghubungi endpoint tes Cloudinary',
+      })
+    } finally {
+      setTestingCloudinary(false)
+    }
+  }
+
+  async function simpanCloudinary() {
+    setSaving(true)
+    setError('')
+    try {
+      const payload = {
+        CLOUDINARY_CLOUD_NAME: values['CLOUDINARY_CLOUD_NAME'] || '',
+        CLOUDINARY_API_KEY: values['CLOUDINARY_API_KEY'] || '',
+        CLOUDINARY_API_SECRET: values['CLOUDINARY_API_SECRET'] || '',
+        CLOUDINARY_FOLDER: values['CLOUDINARY_FOLDER'] || 'aplesi/artikel',
+      }
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const data = (await res.json()) as { success?: boolean; error?: string }
+      if (!data.success) throw new Error(data.error || 'Gagal menyimpan pengaturan Cloudinary')
+      setSaved((prev) => ({
+        ...prev,
+        CLOUDINARY_CLOUD_NAME: true,
+        CLOUDINARY_API_KEY: true,
+        CLOUDINARY_API_SECRET: true,
+        CLOUDINARY_FOLDER: true,
+      }))
+      setTimeout(() => {
+        setSaved((prev) => {
+          const copy = { ...prev }
+          delete copy.CLOUDINARY_CLOUD_NAME
+          delete copy.CLOUDINARY_API_KEY
+          delete copy.CLOUDINARY_API_SECRET
+          delete copy.CLOUDINARY_FOLDER
+          return copy
+        })
+      }, 3000)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan Cloudinary')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -968,15 +1043,199 @@ export default function SettingsPage() {
         </div>
       </div>
 
+      {/* ==================== CLOUDINARY MEDIA STORAGE ==================== */}
+      <div className="rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 className="font-bold text-white text-base flex items-center gap-2">
+              <ImageIcon className="h-5 w-5 text-aqua-glow" />
+              Cloudinary Media Storage
+            </h2>
+            <p className="text-xs text-white/50 mt-1">
+              Penyimpanan CDN untuk gambar artikel (upload foto manual maupun hasil generate AI) — langsung aktif tanpa commit/deploy GitHub.
+            </p>
+          </div>
+          <a
+            href="https://console.cloudinary.com/settings/api-keys"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-aqua-glow hover:underline shrink-0"
+          >
+            Buka Cloudinary Console <ExternalLink className="h-3 w-3" />
+          </a>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Cloud Name */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
+                Cloudinary Cloud Name <span className="text-red-300 ml-1">*</span>
+              </label>
+              {saved['CLOUDINARY_CLOUD_NAME'] && (
+                <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
+                  <Check className="h-3.5 w-3.5" /> Tersimpan
+                </span>
+              )}
+            </div>
+            <input
+              type="text"
+              value={values['CLOUDINARY_CLOUD_NAME'] || ''}
+              onChange={(e) => setValues((prev) => ({ ...prev, CLOUDINARY_CLOUD_NAME: e.target.value }))}
+              placeholder="cth: dxy123abc"
+              className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+            />
+          </div>
+
+          {/* Folder */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
+                Cloudinary Folder
+              </label>
+              {saved['CLOUDINARY_FOLDER'] && (
+                <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
+                  <Check className="h-3.5 w-3.5" /> Tersimpan
+                </span>
+              )}
+            </div>
+            <input
+              type="text"
+              value={values['CLOUDINARY_FOLDER'] || ''}
+              onChange={(e) => setValues((prev) => ({ ...prev, CLOUDINARY_FOLDER: e.target.value }))}
+              placeholder="aplesi/artikel"
+              className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+            />
+          </div>
+
+          {/* API Key */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
+                Cloudinary API Key <span className="text-red-300 ml-1">*</span>
+              </label>
+              {saved['CLOUDINARY_API_KEY'] && (
+                <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
+                  <Check className="h-3.5 w-3.5" /> Tersimpan
+                </span>
+              )}
+            </div>
+            <input
+              type="text"
+              value={values['CLOUDINARY_API_KEY'] || ''}
+              onChange={(e) => setValues((prev) => ({ ...prev, CLOUDINARY_API_KEY: e.target.value }))}
+              placeholder="123456789012345"
+              className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+            />
+          </div>
+
+          {/* API Secret */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
+                Cloudinary API Secret <span className="text-red-300 ml-1">*</span>
+              </label>
+              {saved['CLOUDINARY_API_SECRET'] && (
+                <span className="flex items-center gap-1 text-xs text-aqua-glow font-bold">
+                  <Check className="h-3.5 w-3.5" /> Tersimpan
+                </span>
+              )}
+            </div>
+            <div className="relative">
+              <input
+                type={show['CLOUDINARY_API_SECRET'] ? 'text' : 'password'}
+                value={values['CLOUDINARY_API_SECRET'] || ''}
+                onChange={(e) => setValues((prev) => ({ ...prev, CLOUDINARY_API_SECRET: e.target.value }))}
+                placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 pr-10 text-sm text-white placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  setShow((prev) => ({ ...prev, CLOUDINARY_API_SECRET: !prev['CLOUDINARY_API_SECRET'] }))
+                }
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/70 transition-colors"
+              >
+                {show['CLOUDINARY_API_SECRET'] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-white/10 space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={testCloudinaryConnection}
+              disabled={testingCloudinary}
+              className="flex items-center gap-2 rounded-lg border border-aqua-glow/30 bg-aqua-glow/10 px-4 py-2 text-sm font-bold text-aqua-glow hover:bg-aqua-glow/20 transition-all disabled:opacity-50"
+            >
+              {testingCloudinary ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Menguji Koneksi Cloudinary...
+                </>
+              ) : (
+                <>
+                  <Zap className="h-4 w-4" />
+                  Tes Koneksi Cloudinary
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={simpanCloudinary}
+              disabled={saving}
+              className="flex items-center gap-2 rounded-lg border border-white/20 bg-white/5 px-4 py-2 text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white transition-all disabled:opacity-50"
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Menyimpan...
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4" />
+                  Simpan Pengaturan Cloudinary
+                </>
+              )}
+            </button>
+          </div>
+
+          {cloudinaryTestResult && (
+            <div
+              className={`rounded-xl border p-3.5 text-xs flex items-start gap-2.5 ${
+                cloudinaryTestResult.success
+                  ? 'border-green-400/30 bg-green-500/10 text-green-300'
+                  : 'border-red-400/30 bg-red-500/10 text-red-300'
+              }`}
+            >
+              {cloudinaryTestResult.success ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-green-400 mt-0.5" />
+              ) : (
+                <XCircle className="h-4 w-4 shrink-0 text-red-400 mt-0.5" />
+              )}
+              <span>{cloudinaryTestResult.message}</span>
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* ==================== OTHER SETTINGS ==================== */}
       {SETTINGS.map((grup) => {
         const Icon = grup.icon
         return (
           <div key={grup.grup} className="rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl space-y-4">
-            <h2 className="font-bold text-white text-base flex items-center gap-2">
-              <Icon className="h-5 w-5 text-aqua-glow" />
-              {grup.grup}
-            </h2>
+            <div>
+              <h2 className="font-bold text-white text-base flex items-center gap-2">
+                <Icon className="h-5 w-5 text-aqua-glow" />
+                {grup.grup}
+              </h2>
+              {grup.deskripsi && (
+                <p className="text-xs text-white/55 mt-1.5 leading-relaxed">{grup.deskripsi}</p>
+              )}
+            </div>
             <div className="space-y-4">
               {grup.fields.map((field) => (
                 <div key={field.key}>

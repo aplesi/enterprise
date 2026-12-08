@@ -1,9 +1,8 @@
 // app/admin/(dashboard)/artikel/page.tsx
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
 import {
   FileText,
   Search,
@@ -15,6 +14,8 @@ import {
   Image as ImageIcon,
   Calendar,
   Eye,
+  Plus,
+  User,
 } from 'lucide-react'
 import { AdminImageGenerator } from '@/components/admin/AdminImageGenerator'
 
@@ -30,101 +31,162 @@ interface ArtikelItem {
   waktuBaca?: number
 }
 
+interface ArticlesApiResponse {
+  success?: boolean
+  data?: ArtikelItem[]
+  total?: number
+}
+
+type StatusFilter = 'semua' | 'published' | 'draft'
+
 const LIMIT = 20
 
 export default function AdminArtikelPage() {
-  const [artikelList, setArtikelList] = useState<ArtikelItem[]>([])
-  const [total, setTotal] = useState(0)
+  const [allArtikel, setAllArtikel] = useState<ArtikelItem[]>([])
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState('')
   const [filterKategori, setFilterKategori] = useState('')
+  const [filterStatus, setFilterStatus] = useState<StatusFilter>('semua')
   const [loading, setLoading] = useState(true)
-  const [kategoriList, setKategoriList] = useState<string[]>([])
 
   const fetchData = useCallback(async () => {
     setLoading(true)
     try {
-      const params = new URLSearchParams({
-        limit: String(LIMIT),
-        offset: String(page * LIMIT),
-      })
-      if (search) params.set('search', search)
-      if (filterKategori) params.set('kategori', filterKategori)
-
-      const res = await fetch(`/api/articles?${params}`)
-      const data = await res.json()
+      const res = await fetch('/api/articles?limit=500')
+      const data = (await res.json()) as ArticlesApiResponse
 
       if (data.data) {
-        setArtikelList(data.data)
-        setTotal(data.total ?? data.data.length)
+        setAllArtikel(data.data)
       }
-
-      // Ambil daftar kategori unik (hanya sekali)
-      if (kategoriList.length === 0 && data.data?.length > 0) {
-        const allRes = await fetch('/api/articles?limit=500')
-        const allData = await allRes.json()
-        if (allData.data) {
-          const cats = [...new Set(allData.data.map((a: ArtikelItem) => a.kategori))] as string[]
-          setKategoriList(cats.sort())
-        }
-      }
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Gagal memuat artikel:', err)
     } finally {
       setLoading(false)
     }
-  }, [page, search, filterKategori, kategoriList.length])
+  }, [])
 
   useEffect(() => {
     fetchData()
   }, [fetchData])
 
-  const totalPages = Math.ceil(total / LIMIT)
+  const kategoriList = useMemo(() => {
+    const cats = Array.from(new Set(allArtikel.map((a) => a.kategori).filter(Boolean)))
+    return cats.sort()
+  }, [allArtikel])
 
-  const handleSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      setPage(0)
-      fetchData()
-    }
-  }
+  const counts = useMemo(() => {
+    const published = allArtikel.filter((a) => a.status === 'published').length
+    const draft = allArtikel.filter((a) => a.status !== 'published').length
+    return { semua: allArtikel.length, published, draft }
+  }, [allArtikel])
+
+  const filteredList = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return allArtikel.filter((a) => {
+      if (filterStatus === 'published' && a.status !== 'published') return false
+      if (filterStatus === 'draft' && a.status === 'published') return false
+      if (filterKategori && a.kategori !== filterKategori) return false
+      if (q && !a.judul.toLowerCase().includes(q) && !a.slug.toLowerCase().includes(q)) return false
+      return true
+    })
+  }, [allArtikel, filterStatus, filterKategori, search])
+
+  const total = filteredList.length
+  const totalPages = Math.max(1, Math.ceil(total / LIMIT))
+  const safePage = Math.min(page, totalPages - 1)
+  const artikelList = filteredList.slice(safePage * LIMIT, (safePage + 1) * LIMIT)
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-lg font-semibold text-white flex items-center gap-3">
             <FileText className="h-6 w-6 text-aqua-glow" />
             Semua Artikel
           </h1>
           <p className="text-white/50 text-sm mt-1">
-            {loading ? 'Memuat...' : `${total} artikel ditemukan`}
+            {loading ? 'Memuat...' : `${total} artikel ditampilkan (${counts.published} published · ${counts.draft} draft)`}
           </p>
         </div>
-        <button
-          onClick={() => { setPage(0); fetchData() }}
-          disabled={loading}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-white/70 hover:bg-white/10 hover:text-white transition-all text-sm font-semibold disabled:opacity-50"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/admin/artikel/baru"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg gradient-aqua text-white shadow-glow hover:opacity-90 transition-opacity text-sm font-bold"
+          >
+            <Plus className="h-4 w-4" />
+            + Tulis Artikel Manual
+          </Link>
+          <button
+            type="button"
+            onClick={() => { setPage(0); fetchData() }}
+            disabled={loading}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-white/70 hover:bg-white/10 hover:text-white transition-all text-sm font-semibold disabled:opacity-50"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {/* Filter Status Tabs */}
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            { key: 'semua', label: 'Semua', count: counts.semua },
+            { key: 'published', label: 'Published', count: counts.published },
+            { key: 'draft', label: 'Draft', count: counts.draft },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => {
+              setFilterStatus(tab.key)
+              setPage(0)
+            }}
+            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+              filterStatus === tab.key
+                ? 'bg-aqua-glow/20 border-aqua-glow/40 text-aqua-glow'
+                : 'bg-white/5 border-white/10 text-white/60 hover:bg-white/10 hover:text-white'
+            }`}
+          >
+            <span>{tab.label}</span>
+            <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] font-mono">
+              {tab.count}
+            </span>
+          </button>
+        ))}
       </div>
 
       {/* Filter & Search */}
       <div className="flex flex-col sm:flex-row gap-3">
-        {/* Search */}
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/30" />
           <input
             type="text"
-            placeholder="Cari judul artikel..."
+            placeholder="Cari judul atau slug artikel..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={handleSearch}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(0)
+            }}
             className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-white/5 border border-white/10 text-white text-sm placeholder:text-white/30 focus:outline-none focus:border-aqua-glow/50 transition-colors"
           />
         </div>
+        <select
+          value={filterKategori}
+          onChange={(e) => {
+            setFilterKategori(e.target.value)
+            setPage(0)
+          }}
+          className="sm:w-56 px-3.5 py-2.5 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-aqua-glow/50 transition-colors"
+        >
+          <option value="" className="bg-navy-deep text-white">Semua Kategori</option>
+          {kategoriList.map((kat) => (
+            <option key={kat} value={kat} className="bg-navy-deep text-white">{kat}</option>
+          ))}
+        </select>
       </div>
 
       {/* Artikel List */}
@@ -148,12 +210,12 @@ export default function AdminArtikelPage() {
                 {/* Thumbnail */}
                 {artikel.gambar && (
                   <div className="relative w-20 h-20 md:w-28 md:h-20 rounded-lg overflow-hidden bg-white/5 flex-shrink-0">
-                    <Image
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
                       src={artikel.gambar}
                       alt={artikel.judul}
-                      fill
-                      className="object-cover"
-                      sizes="112px"
+                      className="w-full h-full object-cover"
+                      loading="lazy"
                     />
                   </div>
                 )}
@@ -178,14 +240,16 @@ export default function AdminArtikelPage() {
                       >
                         <Edit2 className="h-4 w-4" />
                       </Link>
-                      <Link
-                        href={`/artikel/${artikel.slug}`}
-                        target="_blank"
-                        className="flex-shrink-0 p-1.5 rounded-lg hover:bg-white/10 text-white/40 hover:text-aqua-glow transition-colors"
-                        title="Lihat artikel"
-                      >
-                        <ExternalLink className="h-4 w-4" />
-                      </Link>
+                      {artikel.status === 'published' && (
+                        <Link
+                          href={`/artikel/${artikel.slug}`}
+                          target="_blank"
+                          className="flex-shrink-0 p-1.5 rounded-lg hover:bg-white/10 text-white/40 hover:text-aqua-glow transition-colors"
+                          title="Lihat artikel live"
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                        </Link>
+                      )}
                     </div>
                   </div>
 
@@ -193,6 +257,10 @@ export default function AdminArtikelPage() {
                   <div className="flex items-center gap-3 mt-2.5 flex-wrap">
                     <span className="inline-flex items-center rounded-full bg-aqua-glow/10 px-2 py-0.5 text-[10px] font-bold text-aqua-glow">
                       {artikel.kategori}
+                    </span>
+                    <span className="flex items-center gap-1 text-[11px] text-white/50">
+                      <User className="h-3 w-3" />
+                      {artikel.penulis}
                     </span>
                     <span className="flex items-center gap-1 text-[11px] text-white/40">
                       <Calendar className="h-3 w-3" />
@@ -205,7 +273,7 @@ export default function AdminArtikelPage() {
                     {artikel.gambar && artikel.gambar !== '/images/og-default.png' && (
                       <span className="flex items-center gap-1 text-[11px] text-emerald-400/70">
                         <ImageIcon className="h-3 w-3" />
-                        gambar
+                        {artikel.gambar.includes('res.cloudinary.com') ? 'Cloudinary' : 'gambar'}
                       </span>
                     )}
                     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -227,19 +295,21 @@ export default function AdminArtikelPage() {
       {totalPages > 1 && (
         <div className="flex items-center justify-between pt-2">
           <span className="text-xs text-white/40">
-            {total} artikel · Halaman {page + 1} dari {totalPages}
+            {total} artikel · Halaman {safePage + 1} dari {totalPages}
           </span>
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => setPage((p) => Math.max(0, p - 1))}
-              disabled={page === 0}
+              disabled={safePage === 0}
               className="p-2 rounded-lg bg-white/5 border border-white/10 text-white/50 hover:bg-white/10 disabled:opacity-30 transition-all"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
             <button
+              type="button"
               onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-              disabled={page >= totalPages - 1}
+              disabled={safePage >= totalPages - 1}
               className="p-2 rounded-lg bg-white/5 border border-white/10 text-white/50 hover:bg-white/10 disabled:opacity-30 transition-all"
             >
               <ChevronRight className="h-4 w-4" />

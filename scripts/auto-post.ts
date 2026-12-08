@@ -25,6 +25,7 @@ import {
   generateGambar as generateGambarCentral,
   getContextualAquacultureFallback
 } from '../lib/ai/cloudflare-image'
+import { uploadImageToCloudinary } from '../lib/storage/cloudinary'
 import { enhanceImagePromptToRealPhoto } from '../lib/ai/skills/image-prompt-skill'
 import { optimizeImageForWeb } from '../lib/image/compressor'
 import {
@@ -606,48 +607,17 @@ async function kvTambahKuotaGambar(nilaiSekarang) {
   }
 }
 
-// ---------- GitHub Image Storage ----------
-async function uploadToGithub(buffer, destPath) {
-  const token = process.env.GITHUB_TOKEN
-  const owner = process.env.GITHUB_OWNER
-  const repo = process.env.GITHUB_REPO
-  if (!token || !owner || !repo) return ''
-
+// ---------- Cloudinary Image Storage (0 panggilan GitHub) ----------
+async function uploadToCloudinaryHelper(buffer: Buffer, slug: string, mimeType: string): Promise<string> {
   try {
-    const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${destPath}`
-    const existing = await fetch(apiUrl, {
-      headers: { Authorization: `Bearer ${token}`, 'User-Agent': 'aplesi-enterprise' },
+    const dataUrl = `data:${mimeType};base64,${buffer.toString('base64')}`
+    const uploaded = await uploadImageToCloudinary(dataUrl, {
+      slug,
+      mimeType,
     })
-
-    let sha
-    if (existing.ok) {
-      const data = await existing.json()
-      sha = data.sha
-    }
-
-    const res = await fetch(apiUrl, {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-        'User-Agent': 'aplesi-enterprise',
-      },
-      body: JSON.stringify({
-        message: `chore: add image for ${destPath.split('/').pop()}`,
-        content: buffer.toString('base64'),
-        ...(sha ? { sha } : {}),
-      }),
-    })
-
-    if (!res.ok) {
-      console.warn(`⚠️ GitHub upload gagal: ${res.status}`)
-      return ''
-    }
-
-    // Return path relatif untuk hosting Cloudflare Pages same-origin
-    return `/${destPath.replace(/^public\//, '')}`
-  } catch (err) {
-    console.warn(`⚠️ GitHub upload error:`, err.message)
+    return uploaded.url
+  } catch (err: unknown) {
+    console.warn(`⚠️ Cloudinary upload gagal:`, err instanceof Error ? err.message : String(err))
     return ''
   }
 }
@@ -725,22 +695,12 @@ async function main() {
           `🖼️ [AutoPost] Kompresi gambar: ${(opt.sizeBefore / 1024).toFixed(1)} KB -> ${(opt.sizeAfter / 1024).toFixed(1)} KB (-${opt.savingsPercent}%) [${opt.ext}]`
         )
 
-        const imgFile = `artikel/${slug}-${Date.now()}.${opt.ext}`
-        const githubUrl = await uploadToGithub(opt.buffer, `public/images/${imgFile}`)
-        if (githubUrl) {
-          gambarPath = githubUrl
-          console.log(`✅ Gambar tersimpan di GitHub: ${githubUrl}`)
+        const cloudinaryUrl = await uploadToCloudinaryHelper(opt.buffer, slug, opt.mimeType)
+        if (cloudinaryUrl) {
+          gambarPath = cloudinaryUrl
+          console.log(`✅ Gambar tersimpan di Cloudinary: ${cloudinaryUrl}`)
         } else {
-          // Fallback: simpan lokal jika di dev environment
-          try {
-            const imgDir = join(process.cwd(), 'public', 'images', 'artikel')
-            await mkdir(imgDir, { recursive: true })
-            await writeFile(join(imgDir, `${slug}.${opt.ext}`), opt.buffer)
-            gambarPath = `/images/artikel/${slug}.${opt.ext}`
-            console.log(`✅ Gambar disimpan lokal: ${slug}.${opt.ext}`)
-          } catch (writeErr: any) {
-            console.warn(`⚠️ Gagal simpan gambar lokal (read-only):`, writeErr.message)
-          }
+          console.log(`ℹ️ Upload Cloudinary dilewati, menggunakan fallback visual kontekstual: ${gambarPath}`)
         }
       } else {
         console.log(`ℹ️ Menggunakan fallback visual kontekstual: ${gambarPath}`)

@@ -1,6 +1,6 @@
 // scripts/generate-article-cli.ts
-// CLI tool untuk membuat dan mempublikasikan artikel APLESI Enterprise
-// Mendukung kompresi WebP 16:9, sanitasi SNI/KKP, dan sinkronisasi Cloudflare D1 + GitHub
+// CLI tool untuk membuat artikel APLESI Enterprise (D1-First + Cloudinary, tanpa wajib commit GitHub)
+// Mendukung kompresi WebP 16:9, sanitasi SNI/KKP, upload gambar Cloudinary, dan simpan langsung ke Cloudflare D1
 
 import dotenv from 'dotenv'
 import path from 'path'
@@ -8,13 +8,10 @@ import path from 'path'
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') })
 dotenv.config()
 
-import { writeFile, mkdir } from 'fs/promises'
 import { generateArtikel, buildFallbackImagePrompt } from '@/lib/ai/groq'
 import { generateGambarDenganFallback, getContextualAquacultureFallback } from '@/lib/ai/cloudflare-image'
 import { insertArtikel, generateUniqueSlug } from '@/lib/db/artikel'
-import { simpanArtikelKeGitHub } from '@/lib/db/github'
 import { renderMarkdown } from '@/lib/markdown'
-import { generateFrontmatter } from '@/lib/utils'
 import { sanitizeLatexMath } from '@/lib/ai/skills/article-writer-skill'
 import { truncateAtWordBoundary } from '@/lib/ai/groq'
 
@@ -106,25 +103,8 @@ async function main() {
 
   console.log(`📊 [3/4] Statistik Konten: ${wordCount} kata, Reading Time: ~${waktuBaca} menit`)
 
-  const frontmatter = generateFrontmatter({
-    judul: rawResult.judul,
-    slug: finalSlug,
-    ringkasan: cleanRingkasan,
-    gambar: finalImage,
-    kategori,
-    tags: rawResult.tags || [kategori.toLowerCase(), 'budidaya', 'akuakultur'],
-    penulis: 'Tim Redaksi APLESI',
-    tanggal,
-    waktu_baca: waktuBaca,
-    status: 'published',
-    seoTitle: cleanSeoTitle,
-    seoDesc: cleanSeoDesc,
-  })
-
-  const kontenLengkap = `${frontmatter}\n\n${cleanKonten}`
-
-  // 5. Publikasikan ke Cloudflare D1
-  console.log('💾 [4/4] Menyimpan artikel ke Cloudflare D1...')
+  // 5. Simpan langsung ke Cloudflare D1 sebagai draft (tanpa commit GitHub)
+  console.log('💾 [4/4] Menyimpan artikel ke Cloudflare D1 (status: draft)...')
   const kontenHtml = renderMarkdown(cleanKonten)
   await insertArtikel({
     slug: finalSlug,
@@ -135,44 +115,24 @@ async function main() {
     gambar: finalImage,
     kategori,
     tags: rawResult.tags || [kategori.toLowerCase(), 'budidaya', 'akuakultur'],
-    penulis: 'Tim Redaksi APLESI',
+    penulis: 'Andi',
     tanggal,
     waktuBaca,
     seoTitle: cleanSeoTitle,
     seoDesc: cleanSeoDesc,
-    status: 'published',
+    status: 'draft',
   })
-  console.log('✅ Sukses tersimpan di Cloudflare D1 (Live seketika)!')
+  console.log('✅ Sukses tersimpan di Cloudflare D1 sebagai draft (review di /admin/artikel)!')
 
-  // Simpan file markdown secara lokal di content/artikel/
-  const localFilePath = path.join(process.cwd(), 'content', 'artikel', `${finalSlug}.md`)
-  await mkdir(path.dirname(localFilePath), { recursive: true })
-  await writeFile(localFilePath, kontenLengkap, 'utf-8')
-  console.log(`✅ File markdown lokal tersimpan di: ${localFilePath}`)
-
-  // Commit file markdown ke GitHub repository
-  if (process.env.GITHUB_TOKEN) {
-    try {
-      console.log('📤 Melakukan commit artikel ke GitHub...')
-      const ghUrl = await simpanArtikelKeGitHub(
-        finalSlug,
-        kontenLengkap,
-        `feat: tambah artikel "${rawResult.judul}"`
-      )
-      console.log(`✅ Sukses commit ke GitHub: ${ghUrl}`)
-    } catch (ghErr: unknown) {
-      console.warn('⚠️ Gagal commit ke GitHub:', ghErr instanceof Error ? ghErr.message : String(ghErr))
-    }
-  }
-
-  console.log('\n🎉 PUBLIKASI BERHASIL!')
+  console.log('\n🎉 GENERATE ARTIKEL BERHASIL!')
   console.log('=====================================================')
   console.log('Judul       :', rawResult.judul)
   console.log('Slug        :', finalSlug)
+  console.log('Status      : draft')
   console.log('Kategori    :', kategori)
   console.log('Jumlah Kata :', wordCount)
   console.log('Gambar      :', finalImage)
-  console.log('URL Live    : https://aplesi.my.id/artikel/' + finalSlug)
+  console.log('Edit Admin  : https://aplesi.my.id/admin/artikel/' + finalSlug)
   console.log('=====================================================')
 }
 

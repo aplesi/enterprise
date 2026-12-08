@@ -1,7 +1,7 @@
 // app/admin/(dashboard)/layout.tsx
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { Fish, ExternalLink, LogOut } from 'lucide-react'
+import { Fish, ExternalLink, LogOut, Plus } from 'lucide-react'
 import { navAdmin } from '@/config/navigation'
 
 import { checkAuth } from '@/lib/auth'
@@ -75,13 +75,22 @@ export default async function AdminLayout({
       {/* Main content */}
       <div className="relative flex-1 flex flex-col min-w-0">
         {/* Top bar */}
-        <header className="border-b border-white/10 bg-white/5 backdrop-blur-xl px-5 py-3 flex items-center justify-between">
+        <header className="border-b border-white/10 bg-white/5 backdrop-blur-xl px-5 py-3 flex items-center justify-between gap-3">
           <div className="text-xs text-white/50">
             Panel Admin — <span className="text-white/80 font-medium">aplesi.my.id</span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="w-1.5 h-1.5 bg-aqua-glow rounded-full shadow-glow"></span>
-            <span className="text-xs font-medium text-white/60">Super Admin</span>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/admin/artikel/baru"
+              className="inline-flex items-center gap-1.5 rounded-lg gradient-aqua px-3 py-1.5 text-xs font-bold text-white shadow-glow hover:opacity-90 transition-opacity"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Tulis Artikel</span>
+            </Link>
+            <div className="hidden sm:flex items-center gap-2">
+              <span className="w-1.5 h-1.5 bg-aqua-glow rounded-full shadow-glow"></span>
+              <span className="text-xs font-medium text-white/60">Super Admin</span>
+            </div>
           </div>
         </header>
 

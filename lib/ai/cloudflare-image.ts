@@ -6,6 +6,7 @@
 import { kvGet } from '@/lib/cloudflare/kv'
 import { enhanceImagePromptToRealPhoto, type ImagePromptContext } from '@/lib/ai/skills/image-prompt-skill'
 import { optimizeImageForWeb } from '@/lib/image/compressor'
+import { uploadImageToCloudinary } from '@/lib/storage/cloudinary'
 
 export const DEFAULT_ROUTER_MODEL = 'ag/gemini-3.1-flash-image-16x9'
 const CF_FALLBACK_MODEL = '@cf/black-forest-labs/flux-1-schnell'
@@ -477,54 +478,25 @@ export async function generateGambarDenganFallback(
       `[ImageGen] Optimized: ${(opt.sizeBefore / 1024).toFixed(1)} KB -> ${(opt.sizeAfter / 1024).toFixed(1)} KB (-${opt.savingsPercent}%) [${opt.ext}]`
     )
 
-    // Save image to GitHub repo (public/images/artikel/)
-    const fileName = `${slug}-${Date.now()}.${opt.ext}`
-    const filePath = `public/images/artikel/${fileName}`
-    
-    console.log(`[ImageGen] Saving to GitHub: ${filePath}...`)
-    
-    // Encode image to base64 for GitHub API & instant preview data URL
+    // Encode image ke data URL untuk instant preview & signed upload ke Cloudinary
     const base64Content = opt.buffer.toString('base64')
     const previewUrl = `data:${opt.mimeType};base64,${base64Content}`
-    
-    const githubToken = process.env.GITHUB_TOKEN
-    const githubOwner = process.env.GITHUB_OWNER
-    const githubRepo = process.env.GITHUB_REPO
-    
-    if (githubToken && githubOwner && githubRepo) {
-      const ghResponse = await fetchWithTimeout(
-        `https://api.github.com/repos/${githubOwner}/${githubRepo}/contents/${filePath}`,
-        {
-          method: 'PUT',
-          headers: {
-            Authorization: `Bearer ${githubToken}`,
-            Accept: 'application/vnd.github.v3+json',
-            'Content-Type': 'application/json',
-            'User-Agent': 'aplesi-enterprise',
-            'X-GitHub-Api-Version': '2022-11-28',
-          },
-          body: JSON.stringify({
-            message: `chore: add AI-generated image for ${slug}`,
-            content: base64Content,
-            branch: 'main',
-          }),
-        },
-        30000
-      )
 
-      if (ghResponse.ok) {
-        // Return relative path for same-origin Cloudflare Pages serving
-        const localPath = `/images/artikel/${fileName}`
-        console.log(`[ImageGen] GitHub save success: ${localPath}`)
-        return { url: localPath, previewUrl, source: 'ai' }
-      } else {
-        const ghErr = await ghResponse.text()
-        console.warn(`[ImageGen] GitHub upload failed (${ghResponse.status}): ${ghErr.slice(0, 200)}`)
-        return { url: `/images/artikel/${fileName}`, previewUrl, source: 'ai' }
-      }
-    } else {
-      console.warn('[ImageGen] GitHub credentials not configured, skipping image save')
-      return { url: `/images/artikel/${fileName}`, previewUrl, source: 'ai' }
+    try {
+      console.log(`[ImageGen] Uploading optimized image to Cloudinary (slug: ${slug})...`)
+      const uploaded = await uploadImageToCloudinary(previewUrl, {
+        slug,
+        mimeType: opt.mimeType,
+      })
+      console.log(`[ImageGen] Cloudinary upload success: ${uploaded.url}`)
+      return { url: uploaded.url, previewUrl, source: 'ai' }
+    } catch (cloudErr: unknown) {
+      console.warn(
+        '[ImageGen] Cloudinary upload gagal atau belum dikonfigurasi, menggunakan fallback URL sambil mempertahankan previewUrl:',
+        cloudErr instanceof Error ? cloudErr.message : String(cloudErr)
+      )
+      const fallbackUrl = getContextualAquacultureFallback(slug)
+      return { url: fallbackUrl, previewUrl, source: 'ai' }
     }
   } catch (err) {
     console.error('[ImageGen] Failed:', err instanceof Error ? err.message : String(err))
@@ -546,28 +518,18 @@ export async function generateGambarDanSimpan(
 }
 
 /**
- * Download gambar dari URL eksternal (RSS feed) dan simpan ke GitHub repo.
- * Digunakan untuk hybrid image pipeline: prioritas gambar asli dari RSS.
+ * Download gambar dari URL eksternal dan simpan ke Cloudinary.
  *
- * @param imageUrl - URL gambar dari RSS feed
- * @param slug - slug berita (untuk nama file)
- * @returns URL publik gambar yang sudah disimpan, atau string kosong jika gagal
+ * @param imageUrl - URL gambar eksternal
+ * @param slug - slug item (untuk nama public_id)
+ * @returns URL publik Cloudinary yang sudah dioptimasi, atau string kosong jika gagal
  */
 export async function downloadDanSimpanGambar(
   imageUrl: string,
   slug: string
 ): Promise<string> {
-  const GITHUB_TOKEN = process.env.GITHUB_TOKEN
-  const GITHUB_OWNER = process.env.GITHUB_OWNER
-  const GITHUB_REPO = process.env.GITHUB_REPO
-
-  if (!GITHUB_TOKEN || !GITHUB_OWNER || !GITHUB_REPO) {
-    console.warn('[ImageDownload] GitHub credentials not configured')
-    return ''
-  }
-
   try {
-    // 1. Download gambar dari URL RSS
+    // 1. Download gambar dari URL sumber
     console.log(`[ImageDownload] Downloading from: ${imageUrl.slice(0, 80)}...`)
     const response = await fetchWithTimeout(
       imageUrl,
@@ -603,37 +565,16 @@ export async function downloadDanSimpanGambar(
       `[ImageDownload] Optimized: ${(opt.sizeBefore / 1024).toFixed(1)} KB -> ${(opt.sizeAfter / 1024).toFixed(1)} KB (-${opt.savingsPercent}%) [${opt.ext}]`
     )
 
-    // 3. Simpan ke GitHub
-    const fileName = `news-${slug}-${Date.now()}.${opt.ext}`
-    const filePath = `public/images/news/${fileName}`
-    const base64Content = opt.buffer.toString('base64')
+    // 3. Upload ke Cloudinary
+    const dataUrl = `data:${opt.mimeType};base64,${opt.buffer.toString('base64')}`
+    const uploaded = await uploadImageToCloudinary(dataUrl, {
+      folder: 'aplesi/news',
+      slug: `news-${slug}`,
+      mimeType: opt.mimeType,
+    })
 
-    const ghResponse = await fetch(
-      `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${filePath}`,
-      {
-        method: 'PUT',
-        headers: {
-          Authorization: `token ${GITHUB_TOKEN}`,
-          'Content-Type': 'application/json',
-          'User-Agent': 'AplesiBot/1.0',
-        },
-        body: JSON.stringify({
-          message: `chore: add news image for ${slug}`,
-          content: base64Content,
-        }),
-      }
-    )
-
-    if (ghResponse.ok) {
-      // Return relative path for same-origin Cloudflare Pages serving
-      const localPath = `/images/news/${fileName}`
-      console.log(`[ImageDownload] Saved to GitHub: ${localPath}`)
-      return localPath
-    } else {
-      const ghErr = await ghResponse.text()
-      console.warn(`[ImageDownload] GitHub upload failed (${ghResponse.status}): ${ghErr.slice(0, 200)}`)
-      return ''
-    }
+    console.log(`[ImageDownload] Saved to Cloudinary: ${uploaded.url}`)
+    return uploaded.url
   } catch (err) {
     console.error('[ImageDownload] Failed:', err instanceof Error ? err.message : String(err))
     return ''

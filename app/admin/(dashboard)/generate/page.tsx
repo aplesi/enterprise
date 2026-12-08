@@ -2,25 +2,30 @@
 'use client'
 
 import { useState, useMemo } from 'react'
+import Link from 'next/link'
 import {
   Loader2,
   Sparkles,
   XCircle,
   CheckCircle2,
   Send,
+  Save,
   Lightbulb,
   Eye,
   Code,
   X,
   Plus,
-  Tag,
   Globe,
   FileEdit,
   Hash,
+  User,
+  ExternalLink,
 } from 'lucide-react'
 import { KATEGORI_LIST as KATEGORI_TAKSONOMI } from '@/config/kategori'
+import { PENULIS_LIST } from '@/config/penulis'
 import { marked } from 'marked'
 import { slugify } from '@/lib/utils'
+import { CloudinaryImageUploader } from '@/components/admin/CloudinaryImageUploader'
 
 const KATEGORI_LIST = KATEGORI_TAKSONOMI.map((k) => k.nama)
 
@@ -46,6 +51,14 @@ interface HasilGenerate {
   imagePrompt?: string
 }
 
+interface PublishApiResponse {
+  success?: boolean
+  url?: string
+  status?: 'draft' | 'published'
+  message?: string
+  error?: string
+}
+
 function getCharCountColor(length: number, max: number): string {
   if (length === 0) return 'text-white/40'
   if (length > max) return 'text-red-400 font-semibold'
@@ -55,7 +68,9 @@ function getCharCountColor(length: number, max: number): string {
 
 export default function GeneratePage() {
   const [topik, setTopik] = useState('')
-  const [kategori, setKategori] = useState(KATEGORI_LIST[0])
+  const [kategori, setKategori] = useState(KATEGORI_LIST[0] || 'Pembenihan')
+  const [penulis, setPenulis] = useState(PENULIS_LIST[0]?.nama || 'Andi')
+  const [statusSimpan, setStatusSimpan] = useState<'draft' | 'published'>('draft')
   const [keywords, setKeywords] = useState('')
   const [panjang, setPanjang] = useState<'pendek' | 'sedang' | 'panjang'>('sedang')
   const [tone, setTone] = useState<'informatif' | 'tutorial' | 'berita'>('informatif')
@@ -65,10 +80,9 @@ export default function GeneratePage() {
   const [hasil, setHasil] = useState<HasilGenerate | null>(null)
   const [newTagInput, setNewTagInput] = useState('')
   const [error, setError] = useState('')
-  const [published, setPublished] = useState(false)
+  const [savedInfo, setSavedInfo] = useState<{ status: 'draft' | 'published'; url?: string; message: string } | null>(null)
   const [previewMode, setPreviewMode] = useState<'preview' | 'raw'>('preview')
 
-  // Pre-render markdown → HTML untuk preview secara reaktif
   const previewHtml = useMemo(() => {
     if (!hasil?.konten) return ''
     return marked.parse(hasil.konten) as string
@@ -84,9 +98,8 @@ export default function GeneratePage() {
     setLoading(true)
     setError('')
     setHasil(null)
-    setPublished(false)
+    setSavedInfo(null)
 
-    // Timeout 120 detik — generate artikel panjang bisa 30-60 detik
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 120_000)
 
@@ -112,7 +125,7 @@ export default function GeneratePage() {
         const text = await res.text()
         let errorMsg = text
         try {
-          const json = JSON.parse(text)
+          const json = JSON.parse(text) as { error?: string }
           if (json.error) errorMsg = json.error
         } catch {
           // text bukan JSON, pakai apa adanya
@@ -121,9 +134,9 @@ export default function GeneratePage() {
       }
 
       setLoadingStep('Memproses hasil...')
-      const data = await res.json()
+      const data = (await res.json()) as { success?: boolean; data?: HasilGenerate; error?: string }
 
-      if (!data.success) {
+      if (!data.success || !data.data) {
         throw new Error(data.error || 'Generate gagal, respons tidak valid')
       }
 
@@ -133,7 +146,7 @@ export default function GeneratePage() {
       if (err instanceof DOMException && err.name === 'AbortError') {
         setError('Request timeout — koneksi ke AI terlalu lama (>120 detik). Coba lagi atau pilih panjang artikel yang lebih pendek.')
       } else if (err instanceof TypeError && err.message === 'Failed to fetch') {
-        setError('Gagal terhubung ke server. Pastikan koneksi internet stabil dan dev server berjalan.')
+        setError('Gagal terhubung ke server. Pastikan koneksi internet stabil dan server berjalan.')
       } else {
         setError(err instanceof Error ? err.message : 'Terjadi kesalahan tidak diketahui')
       }
@@ -164,7 +177,6 @@ export default function GeneratePage() {
     if (!hasil) return
     setError('')
 
-    // Validasi kelayakan sebelum publish
     if (!hasil.judul.trim()) {
       setError('Judul artikel tidak boleh kosong.')
       return
@@ -183,20 +195,36 @@ export default function GeneratePage() {
       const res = await fetch('/api/generate/artikel/publish', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ artikel: hasil, kategori }),
+        body: JSON.stringify({
+          artikel: hasil,
+          kategori,
+          penulis,
+          status: statusSimpan,
+        }),
       })
-      if (!res.ok) {
-        const text = await res.text()
-        try {
-          const json = JSON.parse(text)
-          throw new Error(json.error || text)
-        } catch {
-          throw new Error(text)
-        }
+      const text = await res.text()
+      let data: PublishApiResponse = {}
+      try {
+        data = JSON.parse(text) as PublishApiResponse
+      } catch {
+        // non-JSON
       }
-      setPublished(true)
+      if (!res.ok || data.success === false) {
+        throw new Error(data.error || text || 'Gagal menyimpan artikel')
+      }
+
+      const finalStatus = data.status || statusSimpan
+      setSavedInfo({
+        status: finalStatus,
+        url: data.url,
+        message:
+          data.message ||
+          (finalStatus === 'published'
+            ? 'Artikel berhasil dipublikasikan ke Cloudflare D1!'
+            : 'Artikel berhasil disimpan sebagai Draft di Cloudflare D1!'),
+      })
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Gagal publish')
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan artikel')
     } finally {
       setLoading(false)
     }
@@ -207,13 +235,12 @@ export default function GeneratePage() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-white">Generate Artikel dengan AI</h1>
         <p className="text-white/60 text-sm mt-1">
-          Powered by Groq (LLaMA 3.3 70B) + Cloudflare AI
+          Powered by Groq (LLaMA 3.3 70B) + AI Image &amp; Cloudinary Storage — tersimpan langsung ke Cloudflare D1
         </p>
       </div>
 
-      {/* Form Input Generator */}
+      {/* Input Generator */}
       <div className="rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl space-y-5">
-        {/* Topik Artikel */}
         <div>
           <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
             Topik Artikel *
@@ -233,6 +260,7 @@ export default function GeneratePage() {
             {TOPIK_SARAN.map((s) => (
               <button
                 key={s}
+                type="button"
                 onClick={() => setTopik(s)}
                 className="text-xs bg-white/10 hover:bg-aqua-glow/20 hover:text-aqua-glow text-white/70 px-2.5 py-1 rounded-full transition-all"
               >
@@ -243,7 +271,6 @@ export default function GeneratePage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Kategori */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
               Kategori
@@ -259,7 +286,6 @@ export default function GeneratePage() {
             </select>
           </div>
 
-          {/* Panjang */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
               Panjang Artikel
@@ -275,7 +301,6 @@ export default function GeneratePage() {
             </select>
           </div>
 
-          {/* Tone */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
               Gaya Penulisan
@@ -292,7 +317,6 @@ export default function GeneratePage() {
           </div>
         </div>
 
-        {/* Keywords */}
         <div>
           <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
             Keywords (pisah dengan koma)
@@ -306,7 +330,6 @@ export default function GeneratePage() {
           />
         </div>
 
-        {/* Generate Gambar */}
         <div className="flex items-center gap-3">
           <input
             type="checkbox"
@@ -316,11 +339,12 @@ export default function GeneratePage() {
             className="w-4 h-4 rounded accent-aqua-glow"
           />
           <label htmlFor="generateGambar" className="text-sm text-white/70 font-semibold">
-            Generate gambar otomatis (Cloudflare AI)
+            Generate gambar otomatis (disimpan ke Cloudinary — bisa diganti foto sendiri setelah generate)
           </label>
         </div>
 
         <button
+          type="button"
           onClick={handleGenerate}
           disabled={loading || !topik.trim()}
           className="flex w-full items-center justify-center gap-2 rounded-lg gradient-aqua px-6 py-3 font-bold text-white shadow-glow hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
@@ -347,7 +371,7 @@ export default function GeneratePage() {
         </div>
       )}
 
-      {/* Hasil & Interactive Editable Form */}
+      {/* Hasil & Review */}
       {hasil && (
         <div className="rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl space-y-6">
           {/* Header Panel Hasil */}
@@ -355,20 +379,39 @@ export default function GeneratePage() {
             <div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-5 w-5 text-aqua-glow" />
-                <h2 className="text-lg font-bold text-white">Review & Edit Artikel Sebelum Publish</h2>
+                <h2 className="text-lg font-bold text-white">Review &amp; Edit Artikel Sebelum Simpan</h2>
               </div>
               <p className="text-xs text-white/50 mt-1">
-                Silakan periksa atau sesuaikan judul, ringkasan, metadata SEO, kategori, tags, dan konten sebelum disimpan ke Cloudflare D1 & GitHub.
+                Periksa judul, gambar Cloudinary, penulis, status (disarankan Draft untuk review editorial), dan konten sebelum disimpan ke Cloudflare D1.
               </p>
             </div>
-            <div>
-              {published ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-aqua-glow/20 px-3.5 py-1.5 text-xs font-bold text-aqua-glow">
-                  <CheckCircle2 className="h-4 w-4" />
-                  Telah Dipublikasikan
-                </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {savedInfo ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3.5 py-1.5 text-xs font-bold text-emerald-300">
+                    <CheckCircle2 className="h-4 w-4" />
+                    {savedInfo.status === 'published' ? 'Telah Dipublikasikan' : 'Tersimpan sebagai Draft'}
+                  </span>
+                  <Link
+                    href={`/admin/artikel/${hasil.slug}`}
+                    className="inline-flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold text-white"
+                  >
+                    Buka Editor
+                  </Link>
+                  {savedInfo.status === 'published' && (
+                    <Link
+                      href={`/artikel/${hasil.slug}`}
+                      target="_blank"
+                      className="inline-flex items-center gap-1 rounded-lg bg-aqua-glow/20 hover:bg-aqua-glow/30 px-3 py-1.5 text-xs font-semibold text-aqua-glow"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Lihat Live
+                    </Link>
+                  )}
+                </div>
               ) : (
                 <button
+                  type="button"
                   onClick={handlePublish}
                   disabled={loading}
                   className="flex items-center gap-2 rounded-lg gradient-aqua px-5 py-2.5 text-sm font-bold text-white shadow-glow hover:opacity-90 transition-opacity disabled:opacity-50"
@@ -376,12 +419,17 @@ export default function GeneratePage() {
                   {loading ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Publishing...
+                      Menyimpan...
                     </>
-                  ) : (
+                  ) : statusSimpan === 'published' ? (
                     <>
                       <Send className="h-4 w-4" />
                       Publish Artikel Sekarang
+                    </>
+                  ) : (
+                    <>
+                      <Save className="h-4 w-4" />
+                      Simpan sebagai Draft
                     </>
                   )}
                 </button>
@@ -389,39 +437,30 @@ export default function GeneratePage() {
             </div>
           </div>
 
-          {/* Gambar Artikel Preview */}
-          {(hasil.previewUrl || hasil.gambarUrl) && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <div className="text-xs font-bold uppercase tracking-wider text-white/70">
-                  Gambar Utama
-                </div>
-                {hasil.previewUrl && hasil.previewUrl.startsWith('data:') && (
-                  <span className="text-[11px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">
-                    Preview Instan AI
-                  </span>
-                )}
-              </div>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={hasil.previewUrl || hasil.gambarUrl}
-                alt={hasil.judul}
-                onError={(e) => {
-                  // Fallback bertingkat jika gambar relative path belum selesai dideploy oleh Cloudflare
-                  const target = e.currentTarget
-                  if (hasil.gambarUrl && !target.src.includes('cdn.jsdelivr.net') && !target.src.startsWith('data:')) {
-                    const cleanPath = hasil.gambarUrl.startsWith('/') ? hasil.gambarUrl.slice(1) : hasil.gambarUrl
-                    target.src = `https://cdn.jsdelivr.net/gh/aplesi/enterprise@main/public/${cleanPath}`
-                  } else {
-                    target.src = '/images/fallbacks/biofloc-pond.jpg'
-                  }
-                }}
-                className="w-full h-64 sm:h-80 object-cover rounded-lg border border-white/10 shadow-lg"
-              />
-            </div>
-          )}
+          {/* Gambar Utama — Cloudinary Uploader (ganti gambar AI atau upload foto sendiri) */}
+          <div className="rounded-xl border border-white/10 bg-black/15 p-4">
+            <CloudinaryImageUploader
+              value={hasil.gambarUrl || ''}
+              previewUrl={hasil.previewUrl}
+              slug={hasil.slug}
+              label="Gambar Utama (AI / Upload Foto Sendiri ke Cloudinary)"
+              helperText="Anda bisa mempertahankan gambar hasil AI atau menggantinya dengan foto milik sendiri via Cloudinary (maks. 5 MB)."
+              disabled={loading}
+              onChange={(url) =>
+                setHasil((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        gambarUrl: url,
+                        previewUrl: undefined,
+                      }
+                    : prev
+                )
+              }
+            />
+          </div>
 
-          {/* Judul Artikel (Editable) */}
+          {/* Judul Artikel */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold uppercase tracking-wider text-white/70 flex items-center gap-1.5">
@@ -439,7 +478,7 @@ export default function GeneratePage() {
             />
           </div>
 
-          {/* Slug URL (Editable) */}
+          {/* Slug URL */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold uppercase tracking-wider text-white/70 flex items-center gap-1.5">
@@ -462,7 +501,7 @@ export default function GeneratePage() {
             </div>
           </div>
 
-          {/* Ringkasan Excerpt (Editable) */}
+          {/* Ringkasan */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold uppercase tracking-wider text-white/70">
@@ -481,7 +520,7 @@ export default function GeneratePage() {
             />
           </div>
 
-          {/* SEO Metadata: Title & Description */}
+          {/* SEO Metadata */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
@@ -520,12 +559,11 @@ export default function GeneratePage() {
             </div>
           </div>
 
-          {/* Kategori & Tags Editor */}
+          {/* Kategori, Penulis & Status */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-            {/* Kategori Selection */}
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
-                Kategori Publish
+                Kategori
               </label>
               <select
                 value={kategori}
@@ -540,53 +578,85 @@ export default function GeneratePage() {
               </select>
             </div>
 
-            {/* Tags Editor */}
-            <div className="md:col-span-2 space-y-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
-                Tags Artikel (Tekan Enter atau tanda koma)
+            <div>
+              <label className="text-xs font-bold uppercase tracking-wider text-white/70 mb-2 flex items-center gap-1.5">
+                <User className="h-3.5 w-3.5 text-aqua-glow" />
+                Penulis / Editor
               </label>
-              <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-lg border border-white/15 bg-white/5 focus-within:border-aqua-glow/60 focus-within:bg-white/10 transition-all min-h-[46px]">
-                {(hasil.tags || []).map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-aqua-glow/20 border border-aqua-glow/30 px-3 py-1 text-xs font-bold text-aqua-glow"
-                  >
-                    <Hash className="h-3 w-3" />
-                    {tag}
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveTag(tag)}
-                      className="hover:text-white transition-colors"
-                      title={`Hapus tag ${tag}`}
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
+              <select
+                value={penulis}
+                onChange={(e) => setPenulis(e.target.value)}
+                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+              >
+                {PENULIS_LIST.map((p) => (
+                  <option key={p.slug} value={p.nama} className="bg-navy-deep text-white">
+                    {p.nama}
+                  </option>
                 ))}
-                <div className="flex items-center gap-1 flex-1 min-w-[150px]">
-                  <input
-                    type="text"
-                    value={newTagInput}
-                    onChange={(e) => setNewTagInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ',') {
-                        e.preventDefault()
-                        handleAddTag()
-                      }
-                    }}
-                    placeholder="Tambah tag baru..."
-                    className="w-full bg-transparent text-xs text-white placeholder:text-white/40 focus:outline-none px-1"
-                  />
-                  {newTagInput.trim() && (
-                    <button
-                      type="button"
-                      onClick={handleAddTag}
-                      className="text-xs text-aqua-glow hover:text-white px-2 py-0.5 rounded bg-white/10"
-                    >
-                      <Plus className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
+                Status Simpan
+              </label>
+              <select
+                value={statusSimpan}
+                onChange={(e) => setStatusSimpan(e.target.value as 'draft' | 'published')}
+                className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all"
+              >
+                <option value="draft" className="bg-navy-deep text-white">Draft (Review Dulu — Direkomendasikan)</option>
+                <option value="published" className="bg-navy-deep text-white">Published (Terbit Langsung)</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Tags Editor */}
+          <div className="space-y-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-white/70">
+              Tags Artikel (Tekan Enter atau tanda koma)
+            </label>
+            <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-lg border border-white/15 bg-white/5 focus-within:border-aqua-glow/60 focus-within:bg-white/10 transition-all min-h-[46px]">
+              {(hasil.tags || []).map((tag) => (
+                <span
+                  key={tag}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-aqua-glow/20 border border-aqua-glow/30 px-3 py-1 text-xs font-bold text-aqua-glow"
+                >
+                  <Hash className="h-3 w-3" />
+                  {tag}
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveTag(tag)}
+                    className="hover:text-white transition-colors"
+                    title={`Hapus tag ${tag}`}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+              <div className="flex items-center gap-1 flex-1 min-w-[150px]">
+                <input
+                  type="text"
+                  value={newTagInput}
+                  onChange={(e) => setNewTagInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ',') {
+                      e.preventDefault()
+                      handleAddTag()
+                    }
+                  }}
+                  placeholder="Tambah tag baru..."
+                  className="w-full bg-transparent text-xs text-white placeholder:text-white/40 focus:outline-none px-1"
+                />
+                {newTagInput.trim() && (
+                  <button
+                    type="button"
+                    onClick={handleAddTag}
+                    className="text-xs text-aqua-glow hover:text-white px-2 py-0.5 rounded bg-white/10"
+                  >
+                    <Plus className="h-3 w-3" />
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -604,6 +674,7 @@ export default function GeneratePage() {
               </div>
               <div className="flex items-center gap-1">
                 <button
+                  type="button"
                   onClick={() => setPreviewMode('preview')}
                   className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all ${
                     previewMode === 'preview'
@@ -615,6 +686,7 @@ export default function GeneratePage() {
                   Preview Render
                 </button>
                 <button
+                  type="button"
                   onClick={() => setPreviewMode('raw')}
                   className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all ${
                     previewMode === 'raw'
@@ -643,7 +715,7 @@ export default function GeneratePage() {
                   className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-3 font-mono text-xs text-white/90 placeholder:text-white/40 focus:border-aqua-glow/60 focus:bg-white/10 focus:outline-none transition-all resize-y leading-relaxed"
                 />
                 <p className="text-[11px] text-white/40 italic">
-                  💡 Tip: Anda dapat mengedit teks, heading, tabel, atau rumus markdown di atas. Beralih ke tab &quot;Preview Render&quot; untuk melihat tampilan visual secara instan sebelum dipublish.
+                  Tip: Anda dapat mengedit teks, heading, tabel, atau rumus markdown di atas. Beralih ke tab &quot;Preview Render&quot; untuk melihat tampilan visual sebelum disimpan.
                 </p>
               </div>
             )}

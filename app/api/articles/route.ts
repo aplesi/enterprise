@@ -11,11 +11,17 @@ export async function GET(request: NextRequest) {
     const offset = parseInt(searchParams.get('offset') || '0')
     const kategori = searchParams.get('kategori') || ''
     const search = searchParams.get('search') || ''
+    const status = searchParams.get('status') || ''
 
     const params: (string | number)[] = []
     const conditions: string[] = []
 
-    // Untuk admin, tampilkan semua status (published + draft)
+    // Untuk admin, tampilkan semua status (published + draft) kecuali difilter
+    if (status === 'published' || status === 'draft' || status === 'terjadwal') {
+      conditions.push('status = ?')
+      params.push(status)
+    }
+
     if (kategori) {
       conditions.push('kategori = ?')
       params.push(kategori)

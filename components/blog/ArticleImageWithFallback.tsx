@@ -17,7 +17,11 @@ function normalizeImageUrl(url?: string | null): string | null {
   if (!url) return null
   const trimmed = url.trim()
   if (!trimmed) return null
-  // Normalisasi URL jsdelivr ke path internal Cloudflare Pages /images/...
+  // URL eksternal (termasuk Cloudinary https://res.cloudinary.com/...) langsung dirender bersih
+  if (/^https?:\/\/res\.cloudinary\.com\//i.test(trimmed)) {
+    return trimmed
+  }
+  // Normalisasi URL jsdelivr legacy ke path internal Cloudflare Assets /images/...
   const jsdelivrPattern = /^https?:\/\/cdn\.jsdelivr\.net\/gh\/[^/]+\/[^/]+@main\/public\/(.*)$/i
   const match = trimmed.match(jsdelivrPattern)
   if (match && match[1]) {
@@ -37,22 +41,14 @@ export function ArticleImageWithFallback({
 }: ArticleImageWithFallbackProps) {
   const [currentSrc, setCurrentSrc] = useState<string | null>(() => normalizeImageUrl(src))
   const [hasError, setHasError] = useState(false)
-  const [triedRawGithub, setTriedRawGithub] = useState(false)
 
   useEffect(() => {
     setCurrentSrc(normalizeImageUrl(src))
     setHasError(false)
-    setTriedRawGithub(false)
   }, [src])
 
   const handleError = () => {
-    // Jika path lokal /images/ gagal (misal build baru belum selesai deploy di Pages),
-    // coba ambil langsung dari GitHub raw CDN sebelum beralih ke placeholder visual
-    if (!triedRawGithub && currentSrc && currentSrc.startsWith('/images/')) {
-      setTriedRawGithub(true)
-      setCurrentSrc(`https://raw.githubusercontent.com/aplesi/enterprise/main/public${currentSrc}`)
-      return
-    }
+    // Langsung tampilkan fallback visual bersih tanpa memanggil raw.githubusercontent.com
     setHasError(true)
   }
 
@@ -64,6 +60,7 @@ export function ArticleImageWithFallback({
     return (
       <div className={`relative w-full h-64 md:h-[420px] rounded-2xl overflow-hidden mb-8 bg-gray-900 border border-border shadow-md ${className}`}>
         {isImageValid ? (
+          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={currentSrc!}
             alt={alt}
@@ -101,6 +98,7 @@ export function ArticleImageWithFallback({
     return (
       <div className={`relative w-16 h-16 flex-shrink-0 bg-secondary rounded-xl overflow-hidden border border-border/50 ${className}`}>
         {isImageValid ? (
+          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={currentSrc!}
             alt={alt}
@@ -124,6 +122,7 @@ export function ArticleImageWithFallback({
   return (
     <div className={`relative aspect-[16/10] overflow-hidden bg-secondary ${className}`}>
       {isImageValid ? (
+        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={currentSrc!}
           alt={alt}
