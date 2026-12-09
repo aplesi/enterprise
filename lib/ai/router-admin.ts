@@ -183,6 +183,9 @@ export async function deleteRouterAccount(email: string): Promise<{
   deletedEmail: string
   maskedEmail: string
   remainingCount: number
+  totalAccounts?: number
+  activeAccounts?: number
+  accounts?: SanitizedRouterAccount[]
 }> {
   return callWorkerAdmin(`/v1/admin/accounts?email=${encodeURIComponent(email)}`, {
     method: 'DELETE',

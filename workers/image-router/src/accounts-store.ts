@@ -8,6 +8,7 @@ import {
   maskEmail,
   parseAntigravityAccounts,
   sortAntigravityAccounts,
+  toKvSafeId,
 } from './shared'
 import type {
   AntigravityAccount,
@@ -17,6 +18,24 @@ import type {
 } from './types'
 
 export const AG_ACCOUNTS_KV_KEY = 'ag:accounts:v1'
+export const AG_DELETED_PREFIX = 'ag:deleted:'
+const DELETED_TOMBSTONE_TTL_SEC = 180
+
+function getDeletedTombstoneKey(email: string): string {
+  return `${AG_DELETED_PREFIX}${toKvSafeId(email)}`
+}
+
+async function listRecentlyDeletedKeys(kv: WorkerEnv['ROUTER_KV']): Promise<Set<string>> {
+  if (!kv?.list) {
+    return new Set()
+  }
+  try {
+    const listed = await kv.list({ prefix: AG_DELETED_PREFIX })
+    return new Set(listed.keys.map((entry) => entry.name))
+  } catch {
+    return new Set()
+  }
+}
 
 export class AccountNotFoundError extends Error {
   constructor(email: string) {
@@ -117,8 +136,16 @@ export async function loadManagedAccounts(
       throw new Error('Format JSON daftar akun di ROUTER_KV tidak valid')
     }
 
+    const deletedKeys = await listRecentlyDeletedKeys(env.ROUTER_KV)
+    const filteredAccounts =
+      deletedKeys.size > 0
+        ? normalizeStoredAccounts(parsed).filter(
+            (acc) => !deletedKeys.has(getDeletedTombstoneKey(acc.email))
+          )
+        : normalizeStoredAccounts(parsed)
+
     return {
-      accounts: normalizeStoredAccounts(parsed),
+      accounts: filteredAccounts,
       storageSource: 'kv',
     }
   }
@@ -238,6 +265,7 @@ export async function upsertManagedAccount(
   await Promise.all([
     kvDeleteSafe(env.ROUTER_KV, getKvTokenKey(updatedAccount)),
     kvDeleteSafe(env.ROUTER_KV, getKvCooldownKey(updatedAccount)),
+    kvDeleteSafe(env.ROUTER_KV, getDeletedTombstoneKey(updatedAccount.email)),
   ])
 
   const finalAccount =
@@ -324,6 +352,12 @@ export async function deleteManagedAccount(
   const saved = await saveManagedAccounts(nextList, env)
 
   await Promise.all([
+    kvPutSafe(
+      env.ROUTER_KV,
+      getDeletedTombstoneKey(existing.email),
+      new Date().toISOString(),
+      DELETED_TOMBSTONE_TTL_SEC
+    ),
     kvDeleteSafe(env.ROUTER_KV, getKvTokenKey(existing)),
     kvDeleteSafe(env.ROUTER_KV, getKvCooldownKey(existing)),
   ])
@@ -368,6 +402,9 @@ export async function mergeAccountsFromEnv(
       updatedAt: nowIso,
     }))
     const saved = await saveManagedAccounts(freshList, env)
+    await Promise.all(
+      saved.map((acc) => kvDeleteSafe(env.ROUTER_KV, getDeletedTombstoneKey(acc.email)))
+    )
     return {
       added: saved.length,
       updated: 0,
@@ -421,6 +458,9 @@ export async function mergeAccountsFromEnv(
   }
 
   const saved = await saveManagedAccounts(Array.from(byEmail.values()), env)
+  await Promise.all(
+    saved.map((acc) => kvDeleteSafe(env.ROUTER_KV, getDeletedTombstoneKey(acc.email)))
+  )
   return {
     added,
     updated,

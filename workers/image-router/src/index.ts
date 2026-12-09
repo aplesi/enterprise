@@ -55,6 +55,7 @@ function jsonResponse(data: unknown, status = 200): Response {
     status,
     headers: {
       'Content-Type': 'application/json',
+      'Cache-Control': 'no-store, no-cache, must-revalidate',
       ...CORS_HEADERS,
     },
   })
@@ -492,10 +493,23 @@ async function handleAdminAccountsRoute(
       }
 
       const { deletedEmail, accounts } = await deleteManagedAccount(email, env)
+      const sanitizedAccounts = accounts.map((acc, idx) => ({
+        email: acc.email,
+        maskedEmail: maskEmail(acc.email),
+        projectId: acc.projectId,
+        priority: acc.priority ?? idx + 1,
+        isActive: acc.isActive !== false,
+        addedAt: acc.addedAt,
+        updatedAt: acc.updatedAt,
+        cooldownUntilMs: null,
+      }))
       return jsonResponse({
         deletedEmail,
         maskedEmail: maskEmail(deletedEmail),
-        remainingCount: accounts.length,
+        remainingCount: sanitizedAccounts.length,
+        totalAccounts: sanitizedAccounts.length,
+        activeAccounts: sanitizedAccounts.filter((acc) => acc.isActive).length,
+        accounts: sanitizedAccounts,
       })
     }
 

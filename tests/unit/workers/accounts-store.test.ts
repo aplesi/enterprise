@@ -32,6 +32,13 @@ function createMockKv(): KvNamespaceLike & { store: Map<string, string> } {
     async delete(key: string) {
       store.delete(key)
     },
+    async list(options?: { prefix?: string }) {
+      const prefix = options?.prefix ?? ''
+      const keys = Array.from(store.keys())
+        .filter((k) => k.startsWith(prefix))
+        .map((name) => ({ name }))
+      return { keys }
+    },
   }
 }
 
@@ -243,6 +250,32 @@ describe('Worker Crypto, Managed Accounts Store & OAuth Helpers (Opsi A)', () =>
       const revokedAcc = results.find((r) => r.email === 'seed2@example.com')
       expect(revokedAcc?.authStatus).toBe('revoked')
       expect(revokedAcc?.errorMessage).toContain('invalid_grant')
+    })
+
+    it('menahan akun terhapus lewat tombstone agar tidak muncul lagi saat KV mengembalikan cache lama', async () => {
+      const env = createTestEnv()
+      await loadManagedAccounts(env)
+      const staleSnapshot = env.kv.store.get(AG_ACCOUNTS_KV_KEY)!
+
+      await deleteManagedAccount('seed2@example.com', env)
+
+      // Simulasi eventual consistency Cloudflare KV: ag:accounts:v1 masih mengembalikan nilai lama
+      env.kv.store.set(AG_ACCOUNTS_KV_KEY, staleSnapshot)
+
+      const afterStaleRead = await loadManagedAccounts(env)
+      expect(afterStaleRead.accounts.map((a) => a.email)).toEqual(['Seed1@Example.com'])
+
+      // Jika akun ditambahkan kembali lewat OAuth/upsert, tombstone otomatis dibersihkan
+      await upsertManagedAccount(
+        {
+          email: 'seed2@example.com',
+          projectId: 'proj-seed-2-new',
+          refreshToken: 'rt-seed-2-new',
+        },
+        env
+      )
+      const afterReAdd = await loadManagedAccounts(env)
+      expect(afterReAdd.accounts.map((a) => a.email)).toContain('seed2@example.com')
     })
   })
 })

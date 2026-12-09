@@ -9,6 +9,13 @@ import {
   updateRouterAccount,
 } from '@/lib/ai/router-admin'
 
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
+
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+}
+
 export async function GET() {
   if (!(await checkAuth())) {
     return unauthorizedAdminResponse()
@@ -16,7 +23,7 @@ export async function GET() {
 
   try {
     const data = await listRouterAccounts()
-    return NextResponse.json({ success: true, data })
+    return NextResponse.json({ success: true, data }, { headers: NO_STORE_HEADERS })
   } catch (err) {
     return routerAdminErrorResponse(err)
   }
@@ -97,7 +104,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     const data = await deleteRouterAccount(email)
-    return NextResponse.json({ success: true, data })
+    return NextResponse.json({ success: true, data }, { headers: NO_STORE_HEADERS })
   } catch (err) {
     return routerAdminErrorResponse(err)
   }

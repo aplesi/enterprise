@@ -105,7 +105,9 @@ export default function AiAccountsPage() {
   const loadAccounts = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
     try {
-      const res = await fetch('/api/admin/router-accounts', { cache: 'no-store' })
+      const res = await fetch(`/api/admin/router-accounts?_t=${Date.now()}`, {
+        cache: 'no-store',
+      })
       const json = (await res.json()) as {
         success: boolean
         error?: string
@@ -409,7 +411,12 @@ export default function AiAccountsPage() {
       const json = (await res.json()) as {
         success: boolean
         error?: string
-        data?: { remainingCount: number }
+        data?: {
+          remainingCount: number
+          totalAccounts?: number
+          activeAccounts?: number
+          accounts?: SanitizedRouterAccount[]
+        }
       }
       if (!res.ok || !json.success) {
         throw new Error(json.error || 'Gagal menghapus akun')
@@ -420,11 +427,27 @@ export default function AiAccountsPage() {
         delete next[email.toLowerCase()]
         return next
       })
+      if (Array.isArray(json.data?.accounts)) {
+        const nextAccounts = json.data.accounts
+        setAccounts(nextAccounts)
+        setTotalAccounts(json.data.totalAccounts ?? nextAccounts.length)
+        setActiveAccounts(
+          json.data.activeAccounts ?? nextAccounts.filter((item) => item.isActive).length
+        )
+      } else {
+        setAccounts((prev) => {
+          const next = prev.filter(
+            (item) => item.email.trim().toLowerCase() !== email.trim().toLowerCase()
+          )
+          setTotalAccounts(next.length)
+          setActiveAccounts(next.filter((item) => item.isActive).length)
+          return next
+        })
+      }
       setNotice({
         type: 'success',
         message: `Akun ${email} berhasil dihapus dari pool Worker. Tersisa ${json.data?.remainingCount ?? 0} akun.`,
       })
-      await loadAccounts(true)
     } catch (err) {
       setNotice({
         type: 'error',
