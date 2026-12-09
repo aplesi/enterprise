@@ -35,9 +35,6 @@ import type { AiImageTestResult } from '@/types'
 const IMAGE_MODEL_PRESETS = [
   'ag/gemini-3.1-flash-image-16x9',
   'ag/gemini-3.1-flash-image',
-  '@cf/black-forest-labs/flux-1-schnell',
-  '@cf/leonardoai/phoenix-1.0',
-  '@cf/stabilityai/stable-diffusion-xl-base-1.0',
 ]
 
 type SettingsTab = 'ai' | 'media' | 'muse' | 'system'
@@ -1126,9 +1123,6 @@ export default function SettingsPage() {
               >
                 <option value="ag/gemini-3.1-flash-image-16x9">Google Gemini 3.1 Flash Image 16:9 (Rekomendasi)</option>
                 <option value="ag/gemini-3.1-flash-image">Google Gemini 3.1 Flash Image (Kotak 1:1)</option>
-                <option value="@cf/black-forest-labs/flux-1-schnell">FLUX-1 Schnell (Cloudflare Workers AI)</option>
-                <option value="@cf/leonardoai/phoenix-1.0">Leonardo Phoenix (Fotografi Realistis)</option>
-                <option value="@cf/stabilityai/stable-diffusion-xl-base-1.0">SDXL Base (Stable Diffusion XL)</option>
                 <option value="custom">Model Kustom Lainnya...</option>
               </select>
 

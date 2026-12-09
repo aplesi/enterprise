@@ -28,12 +28,16 @@ export function AdminImageGenerator({ slug, onSuccess }: AdminImageGeneratorProp
 
       if (!res.ok) {
         const text = await res.text()
+        let parsedError = text
         try {
           const json = JSON.parse(text) as { error?: string }
-          throw new Error(json.error || text)
+          if (json.error) {
+            parsedError = json.error
+          }
         } catch {
-          throw new Error(text)
+          // Gunakan raw text apabila respons server bukan JSON
         }
+        throw new Error(parsedError || `Gagal membuat ulang gambar (HTTP ${res.status})`)
       }
 
       const data = (await res.json()) as {
