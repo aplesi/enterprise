@@ -620,6 +620,22 @@ export async function agentGenerateDraftImage(
     kategori: artikel.kategori,
   })
 
+  if (imgResult.source !== 'ai') {
+    const detail = imgResult.errorMessage || 'AI Image Router (Google Gemini) tidak merespons.'
+    throw new AgentServiceError(
+      `Generate gambar via AI Router Gemini gagal (${detail}). PERINTAH UNTUK MUSE.AI: Silakan generate gambar ilustrasi sendiri sesuai topik artikel "${artikel.judul}", lalu unggah hasilnya menggunakan tool upload_draft_image (atau POST /api/agent/v1/drafts/${artikel.slug}/image) untuk cover, atau upload_article_media untuk gambar inline.`,
+      502,
+      {
+        fallbackAction: 'muse_generate_image',
+        slug: artikel.slug,
+        suggestedPrompt: finalPrompt,
+        mcpTool: 'upload_draft_image',
+        uploadEndpoint: `/api/agent/v1/drafts/${artikel.slug}/image`,
+        inlineMediaTool: 'upload_article_media',
+      }
+    )
+  }
+
   const updated = await updateArtikel(artikel.slug, { gambar: imgResult.url })
   if (!updated) {
     throw new AgentServiceError(

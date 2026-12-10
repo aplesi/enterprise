@@ -9,7 +9,6 @@ import { optimizeImageForWeb } from '@/lib/image/compressor'
 import { uploadImageToCloudinary } from '@/lib/storage/cloudinary'
 
 export const DEFAULT_ROUTER_MODEL = 'ag/gemini-3.1-flash-image-16x9'
-const CF_FALLBACK_MODEL = '@cf/black-forest-labs/flux-1-schnell'
 const REQUEST_TIMEOUT_MS = 30000 // 30 detik per request
 
 async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs: number): Promise<Response> {
@@ -313,81 +312,6 @@ export async function generateViaRouter(
   return bytes.buffer
 }
 
-/**
- * Generate gambar langsung via Cloudflare Workers AI (menggunakan CF_ACCOUNT_ID & CF_API_TOKEN)
- */
-export async function generateViaCloudflare(
-  prompt: string,
-  model: string = CF_FALLBACK_MODEL,
-  context?: ImagePromptContext
-): Promise<ArrayBuffer> {
-  let cfAccountId = process.env.CF_ACCOUNT_ID
-  let cfApiToken = process.env.CF_API_TOKEN
-
-  try {
-    const [kvAcc, kvTok] = await Promise.all([
-      kvGet('settings:CF_ACCOUNT_ID'),
-      kvGet('settings:CF_API_TOKEN'),
-    ])
-    if (kvAcc) cfAccountId = kvAcc
-    if (kvTok) cfApiToken = kvTok
-  } catch {
-    // Abaikan jika KV belum siap
-  }
-
-  if (!cfAccountId || !cfApiToken) {
-    throw new Error('CF_ACCOUNT_ID atau CF_API_TOKEN belum diset di environment / settings KV')
-  }
-
-  // Cloudflare Workers AI hanya menerima model berawalan @cf/ atau @hf/
-  const cfModel = (model.startsWith('@cf/') || model.startsWith('@hf/')) ? model : CF_FALLBACK_MODEL
-
-  const enhancedPrompt = enhanceImagePromptToRealPhoto(prompt, context)
-
-  const response = await fetchWithTimeout(
-    `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/run/${cfModel}`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${cfApiToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        prompt: enhancedPrompt,
-      }),
-    },
-    REQUEST_TIMEOUT_MS
-  )
-
-  if (!response.ok) {
-    const err = await response.text()
-    if (response.status === 429) {
-      throw new Error(`Cloudflare AI 429 Quota Exceeded (10,000 neurons daily limit reached): ${err}`)
-    }
-    throw new Error(`Cloudflare AI error (${response.status} ${response.statusText}): ${err}`)
-  }
-
-  const result = (await response.json()) as { result?: { image?: string }; errors?: unknown[] }
-
-  if (!result.result?.image) {
-    throw new Error(`Cloudflare AI no image in response: ${JSON.stringify(result.errors || result).slice(0, 200)}`)
-  }
-
-  let base64 = result.result.image
-  if (base64.includes(',')) {
-    base64 = base64.split(',')[1]
-  }
-
-  base64 = base64.replace(/\s+/g, '')
-  const binaryString = atob(base64)
-  const bytes = new Uint8Array(binaryString.length)
-  for (let i = 0; i < binaryString.length; i++) {
-    bytes[i] = binaryString.charCodeAt(i)
-  }
-
-  return bytes.buffer
-}
-
 export async function generateGambar(
   prompt: string,
   overrideModel?: string,
@@ -396,23 +320,21 @@ export async function generateGambar(
   const routerConfig = await getImageRouterConfig()
   const modelToUse = overrideModel || routerConfig.model || DEFAULT_ROUTER_MODEL
 
-  // 1. Coba Image Router jika aktif dan URL terisi
-  if (routerConfig.enabled && routerConfig.url) {
-    try {
-      console.log(`[ImageGen] Mencoba Image Router (${routerConfig.url}, model: ${modelToUse})...`)
-      return await generateViaRouter(prompt, routerConfig.url, routerConfig.key, modelToUse, context)
-    } catch (routerErr) {
-      console.warn(
-        '[ImageGen] Router gambar gagal, beralih (fallback) ke direct Cloudflare Workers AI:',
-        routerErr instanceof Error ? routerErr.message : String(routerErr)
-      )
-    }
+  if (!routerConfig.enabled || !routerConfig.url) {
+    throw new Error(
+      'AI Image Router (Google Gemini) belum aktif atau URL belum dikonfigurasi. Silakan generate gambar langsung menggunakan Muse.ai lalu unggah ke Aplesi.'
+    )
   }
 
-  // 2. Direct Cloudflare Workers AI (gunakan fallback model Cloudflare jika modelToUse bukan @cf/ model)
-  const cfModel = (modelToUse.startsWith('@cf/') || modelToUse.startsWith('@hf/')) ? modelToUse : CF_FALLBACK_MODEL
-  console.log(`[ImageGen] Menjalankan direct Cloudflare Workers AI (model: ${cfModel})...`)
-  return await generateViaCloudflare(prompt, cfModel, context)
+  console.log(`[ImageGen] Mencoba Image Router (${routerConfig.url}, model: ${modelToUse})...`)
+  try {
+    return await generateViaRouter(prompt, routerConfig.url, routerConfig.key, modelToUse, context)
+  } catch (routerErr: unknown) {
+    const detail = routerErr instanceof Error ? routerErr.message : String(routerErr)
+    throw new Error(
+      `Generate gambar via AI Router Gemini gagal (${detail}). Silakan generate gambar langsung menggunakan Muse.ai lalu unggah ke Aplesi.`
+    )
+  }
 }
 
 
@@ -454,19 +376,22 @@ export interface GenerateGambarFallbackResult {
   url: string
   previewUrl?: string
   source: 'ai' | 'placeholder'
+  errorMessage?: string
 }
 
 /**
  * Generate gambar dengan fallback ke placeholder
  * TIDAK PERNAH THROW — selalu return result
- * Returns: { url: string, previewUrl?: string, source: 'ai' | 'placeholder' }
+ * Returns: { url: string, previewUrl?: string, source: 'ai' | 'placeholder', errorMessage?: string }
  */
 export async function generateGambarDenganFallback(
   prompt: string,
   slug: string,
   context?: ImagePromptContext
 ): Promise<GenerateGambarFallbackResult> {
-  // 1. Try AI image generation (router or Cloudflare AI, with timeout)
+  let lastErrorMessage: string | undefined
+
+  // 1. Try AI image generation (AI Image Router Gemini, with timeout)
   try {
     console.log('[ImageGen] Starting image generation...')
     const arrayBuffer = await generateGambar(prompt, undefined, context)
@@ -499,13 +424,19 @@ export async function generateGambarDenganFallback(
       return { url: fallbackUrl, previewUrl, source: 'ai' }
     }
   } catch (err) {
-    console.error('[ImageGen] Failed:', err instanceof Error ? err.message : String(err))
+    lastErrorMessage = err instanceof Error ? err.message : String(err)
+    console.error('[ImageGen] Failed:', lastErrorMessage)
   }
 
   // 2. Final fallback: placeholder kontekstual (TIDAK PERNAH THROW)
   const fallbackUrl = getContextualAquacultureFallback(slug)
   console.log(`[ImageGen] Using contextual fallback: ${fallbackUrl}`)
-  return { url: fallbackUrl, previewUrl: fallbackUrl, source: 'placeholder' }
+  return {
+    url: fallbackUrl,
+    previewUrl: fallbackUrl,
+    source: 'placeholder',
+    errorMessage: lastErrorMessage,
+  }
 }
 
 export async function generateGambarDanSimpan(

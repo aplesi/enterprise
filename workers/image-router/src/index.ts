@@ -40,13 +40,9 @@ const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 }
 
-const DEFAULT_CF_IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell'
 const DEFAULT_CF_CHAT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
 
 const CLOUDFLARE_AI_MODELS = [
-  { id: '@cf/black-forest-labs/flux-1-schnell', name: 'FLUX-1 Schnell (Cloudflare Workers AI)', owned_by: 'cloudflare' },
-  { id: '@cf/leonardoai/phoenix-1.0', name: 'Leonardo Phoenix (Cloudflare Workers AI)', owned_by: 'cloudflare' },
-  { id: '@cf/stabilityai/stable-diffusion-xl-base-1.0', name: 'Stable Diffusion XL (Cloudflare Workers AI)', owned_by: 'cloudflare' },
   { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', name: 'Llama 3.3 70B Fast (Cloudflare Workers AI)', owned_by: 'cloudflare' },
 ] as const
 
@@ -73,43 +69,6 @@ function withCorsHeaders(response: Response): Response {
   })
 }
 
-async function streamToBase64(streamOrBytes: ReadableStream<Uint8Array> | Uint8Array): Promise<string> {
-  if (streamOrBytes instanceof Uint8Array) {
-    return uint8ArrayToBase64(streamOrBytes)
-  }
-
-  const reader = streamOrBytes.getReader()
-  const chunks: Uint8Array[] = []
-  let totalLength = 0
-
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    if (value) {
-      chunks.push(value)
-      totalLength += value.length
-    }
-  }
-
-  const merged = new Uint8Array(totalLength)
-  let offset = 0
-  for (const chunk of chunks) {
-    merged.set(chunk, offset)
-    offset += chunk.length
-  }
-
-  return uint8ArrayToBase64(merged)
-}
-
-function uint8ArrayToBase64(bytes: Uint8Array): string {
-  let binary = ''
-  const len = bytes.byteLength
-  for (let i = 0; i < len; i++) {
-    binary += String.fromCharCode(bytes[i])
-  }
-  return btoa(binary)
-}
-
 function timingSafeEqualString(a: string, b: string): boolean {
   if (a.length !== b.length) return false
   let diff = 0
@@ -134,35 +93,6 @@ function validateAdminKey(request: Request, env: WorkerEnv): boolean {
   return token.length > 0 && timingSafeEqualString(token, expected)
 }
 
-async function runCloudflareAiImage(
-  prompt: string,
-  requestedModel: string,
-  env: WorkerEnv
-): Promise<{ b64Json: string; cfModel: string }> {
-  const cfModel = requestedModel.startsWith('@cf/') ? requestedModel : DEFAULT_CF_IMAGE_MODEL
-
-  const aiResult = await env.AI.run(cfModel, {
-    prompt: `${prompt}, sharp focus, well-lit, realistic photojournalism style, high resolution`,
-  })
-
-  let base64Image: string | null = null
-
-  if (aiResult instanceof ReadableStream || aiResult instanceof Uint8Array) {
-    base64Image = await streamToBase64(aiResult)
-  } else if (typeof aiResult === 'object' && aiResult !== null && 'image' in aiResult) {
-    const imgVal = aiResult.image
-    if (typeof imgVal === 'string' && imgVal) {
-      base64Image = imgVal.replace(/^data:image\/[^;]+;base64,/i, '')
-    }
-  }
-
-  if (!base64Image) {
-    throw new Error('Gagal membuat gambar via Cloudflare Workers AI')
-  }
-
-  return { b64Json: base64Image, cfModel }
-}
-
 async function handleImageGeneration(request: Request, env: WorkerEnv): Promise<Response> {
   if (!validateApiKey(request, env)) {
     return jsonResponse({ error: { message: 'API key tidak valid' } }, 401)
@@ -175,45 +105,45 @@ async function handleImageGeneration(request: Request, env: WorkerEnv): Promise<
       return jsonResponse({ error: { message: 'Field prompt wajib diisi' } }, 400)
     }
 
-    const requestedModel = (body.model || 'ag/gemini-3.1-flash-image').trim()
-    const allowFallback = body.fallback !== false && env.ALLOW_FLUX_FALLBACK !== 'false'
-    let antigravityError: string | null = null
+    const requestedModel = (body.model || 'ag/gemini-3.1-flash-image-16x9').trim()
 
-    if (isAntigravityImageModel(requestedModel)) {
-      try {
-        const result = await generateAntigravityImage(prompt, requestedModel, body.size, env)
-        return jsonResponse({
-          created: Math.floor(Date.now() / 1000),
-          data: [
-            {
-              b64_json: result.b64Json,
-              revised_prompt: prompt,
-            },
-          ],
-          provider: `antigravity (${result.model})`,
-          account: result.maskedAccount,
-          mime_type: result.mimeType,
-        })
-      } catch (err) {
-        antigravityError = err instanceof Error ? err.message : 'Antigravity gagal'
-        if (!allowFallback) {
-          return jsonResponse({ error: { message: antigravityError } }, 502)
-        }
-      }
+    if (!isAntigravityImageModel(requestedModel)) {
+      return jsonResponse(
+        {
+          error: {
+            message: `Model "${requestedModel}" tidak didukung. Hanya model gambar Google Gemini (ag/gemini-3.1-flash-image*) yang diizinkan.`,
+          },
+        },
+        400
+      )
     }
 
-    const fallbackResult = await runCloudflareAiImage(prompt, requestedModel, env)
-    return jsonResponse({
-      created: Math.floor(Date.now() / 1000),
-      data: [
+    try {
+      const result = await generateAntigravityImage(prompt, requestedModel, body.size, env)
+      return jsonResponse({
+        created: Math.floor(Date.now() / 1000),
+        data: [
+          {
+            b64_json: result.b64Json,
+            revised_prompt: prompt,
+          },
+        ],
+        provider: `antigravity (${result.model})`,
+        account: result.maskedAccount,
+        mime_type: result.mimeType,
+      })
+    } catch (err) {
+      const antigravityError = err instanceof Error ? err.message : 'Antigravity Gemini gagal'
+      return jsonResponse(
         {
-          b64_json: fallbackResult.b64Json,
-          revised_prompt: prompt,
+          error: {
+            message: `${antigravityError}. Silakan generate gambar langsung menggunakan Muse.ai lalu unggah ke Aplesi.`,
+            fallback_action: 'muse_generate_image',
+          },
         },
-      ],
-      provider: `cloudflare-workers-ai (${fallbackResult.cfModel})`,
-      ...(antigravityError ? { fallback_reason: antigravityError } : {}),
-    })
+        502
+      )
+    }
   } catch (err) {
     return jsonResponse(
       {

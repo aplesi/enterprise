@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
   getImageRouterConfig,
   generateViaRouter,
-  generateViaCloudflare,
   generateGambar,
 } from '@/lib/ai/cloudflare-image'
 import * as kvModule from '@/lib/cloudflare/kv'
@@ -179,39 +178,7 @@ describe('AI Image Router Unit Tests', () => {
     })
   })
 
-  describe('generateViaCloudflare', () => {
-    it('throws error if credentials are missing', async () => {
-      vi.spyOn(kvModule, 'kvGet').mockResolvedValue(null)
-      delete process.env.CF_ACCOUNT_ID
-      delete process.env.CF_API_TOKEN
-
-      await expect(generateViaCloudflare('catfish pond')).rejects.toThrow(
-        'CF_ACCOUNT_ID atau CF_API_TOKEN belum diset di environment / settings KV'
-      )
-    })
-
-    it('successfully calls Cloudflare AI and returns ArrayBuffer', async () => {
-      process.env.CF_ACCOUNT_ID = 'cf-acc-123'
-      process.env.CF_API_TOKEN = 'cf-tok-123'
-      const sampleBase64 = btoa('cf-direct-image-data')
-
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        headers: new Headers({ 'content-type': 'application/json' }),
-        json: async () => ({
-          result: { image: sampleBase64 },
-        }),
-      } as unknown as Response)
-
-      const result = await generateViaCloudflare('catfish pond')
-      expect(result).toBeInstanceOf(ArrayBuffer)
-      const decodedStr = new TextDecoder().decode(new Uint8Array(result))
-      expect(decodedStr).toBe('cf-direct-image-data')
-    })
-  })
-
-  describe('generateGambar (fallback orchestration)', () => {
+  describe('generateGambar (Gemini-only router + perintah Muse.ai saat gagal)', () => {
     it('uses router when enabled and succeeds', async () => {
       vi.spyOn(kvModule, 'kvGet').mockImplementation(async (key: string) => {
         if (key === 'settings:IMAGE_ROUTER_ENABLED') return 'true'
@@ -234,43 +201,30 @@ describe('AI Image Router Unit Tests', () => {
       expect(decodedStr).toBe('router-image-data')
     })
 
-    it('falls back to direct Cloudflare if router fails', async () => {
+    it('throws error with Muse.ai fallback instruction when router fails (tanpa fallback Cloudflare FLUX)', async () => {
       vi.spyOn(kvModule, 'kvGet').mockImplementation(async (key: string) => {
         if (key === 'settings:IMAGE_ROUTER_ENABLED') return 'true'
         if (key === 'settings:IMAGE_ROUTER_URL') return 'https://ai.aplesi.my.id/v1'
-        if (key === 'settings:CF_ACCOUNT_ID') return 'acc-cf'
-        if (key === 'settings:CF_API_TOKEN') return 'tok-cf'
         return null
       })
 
-      const cfSampleBase64 = btoa('fallback-cf-data')
-      let callCount = 0
-      global.fetch = vi.fn().mockImplementation(async () => {
-        callCount++
-        if (callCount === 1) {
-          // Router failure
-          return {
-            ok: false,
-            status: 500,
-            statusText: 'Internal Error',
-            text: async () => 'Router offline',
-          } as unknown as Response
-        }
-        // Cloudflare fallback success
-        return {
-          ok: true,
-          status: 200,
-          headers: new Headers({ 'content-type': 'application/json' }),
-          json: async () => ({
-            result: { image: cfSampleBase64 },
-          }),
-        } as unknown as Response
-      })
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+        statusText: 'Internal Error',
+        text: async () => 'Router offline',
+      } as unknown as Response)
 
-      const result = await generateGambar('catfish pond')
-      const decodedStr = new TextDecoder().decode(new Uint8Array(result))
-      expect(decodedStr).toBe('fallback-cf-data')
-      expect(callCount).toBe(2)
+      await expect(generateGambar('catfish pond')).rejects.toThrow(/Muse\.ai/i)
+      expect(global.fetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('throws error with Muse.ai instruction when router is disabled', async () => {
+      vi.spyOn(kvModule, 'kvGet').mockResolvedValue(null)
+      delete process.env.IMAGE_ROUTER_ENABLED
+      delete process.env.IMAGE_ROUTER_URL
+
+      await expect(generateGambar('catfish pond')).rejects.toThrow(/Muse\.ai/i)
     })
   })
 
@@ -515,41 +469,6 @@ describe('AI Image Router Unit Tests', () => {
 
       const resOutput = await generateViaRouter('prompt', 'https://router.local', 'key')
       expect(new TextDecoder().decode(new Uint8Array(resOutput))).toBe('sample-image')
-    })
-
-    it('falls back to default Cloudflare model when router model is custom and router fails', async () => {
-      vi.spyOn(kvModule, 'kvGet').mockImplementation(async (key: string) => {
-        if (key === 'settings:IMAGE_ROUTER_ENABLED') return 'true'
-        if (key === 'settings:IMAGE_ROUTER_URL') return 'https://ai.aplesi.my.id/v1'
-        if (key === 'settings:IMAGE_ROUTER_MODEL') return 'dall-e-3' // Custom non-CF model
-        if (key === 'settings:CF_ACCOUNT_ID') return 'cf-acc'
-        if (key === 'settings:CF_API_TOKEN') return 'cf-tok'
-        return null
-      })
-
-      const cfData = btoa('cf-success-data')
-      let routerCalled = false
-      let cfUrlCalled = ''
-
-      global.fetch = vi.fn().mockImplementation(async (url: string) => {
-        if (!routerCalled) {
-          routerCalled = true
-          return { ok: false, status: 500, statusText: 'Server Error', text: async () => 'err' } as unknown as Response
-        }
-        cfUrlCalled = url
-        return {
-          ok: true,
-          status: 200,
-          headers: new Headers({ 'content-type': 'application/json' }),
-          json: async () => ({ result: { image: cfData } }),
-        } as unknown as Response
-      })
-
-      const result = await generateGambar('catfish pond')
-      expect(new TextDecoder().decode(new Uint8Array(result))).toBe('cf-success-data')
-      // Must NOT call Cloudflare AI with dall-e-3, but with @cf/black-forest-labs/flux-1-schnell
-      expect(cfUrlCalled).toContain('@cf/black-forest-labs/flux-1-schnell')
-      expect(cfUrlCalled).not.toContain('dall-e-3')
     })
   })
 })

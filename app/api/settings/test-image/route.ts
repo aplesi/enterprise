@@ -4,7 +4,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import {
   generateViaRouter,
-  generateViaCloudflare,
   getImageRouterConfig,
   detectImageMimeType,
 } from '@/lib/ai/cloudflare-image'
@@ -31,26 +30,20 @@ export async function POST(req: NextRequest) {
 
     const savedConfig = await getImageRouterConfig()
 
-    const isEnabled = body.enabled !== undefined ? body.enabled : savedConfig.enabled
     const baseUrl = (body.baseUrl !== undefined ? body.baseUrl : savedConfig.url).trim()
     const apiKey = (body.apiKey !== undefined ? body.apiKey : savedConfig.key).trim()
     const model = (body.model !== undefined && body.model.trim() ? body.model : savedConfig.model).trim()
 
-    let arrayBuffer: ArrayBuffer
-    let targetDesc: string
-
-    // Prioritaskan pengujian router jika baseUrl diisi, atau jika router aktif dengan URL tersimpan
-    const shouldTestRouter = Boolean(baseUrl || (isEnabled && savedConfig.url))
     const targetUrl = baseUrl || savedConfig.url
 
-    if (shouldTestRouter && targetUrl) {
-      targetDesc = `Image Router (${targetUrl}, model: ${model})`
-      arrayBuffer = await generateViaRouter(TEST_PROMPT, targetUrl, apiKey, model)
-    } else {
-      const cfModel = (model.startsWith('@cf/') || model.startsWith('@hf/')) ? model : '@cf/black-forest-labs/flux-1-schnell'
-      targetDesc = `Direct Cloudflare Workers AI (model: ${cfModel})`
-      arrayBuffer = await generateViaCloudflare(TEST_PROMPT, cfModel)
+    if (!targetUrl) {
+      throw new Error(
+        'URL AI Image Router (Google Gemini) belum dikonfigurasi. Isi Image Router Base URL atau gunakan agen Muse.ai untuk generate gambar.'
+      )
     }
+
+    const targetDesc = `Image Router (${targetUrl}, model: ${model})`
+    const arrayBuffer = await generateViaRouter(TEST_PROMPT, targetUrl, apiKey, model)
 
     if (!arrayBuffer || arrayBuffer.byteLength === 0) {
       throw new Error('Hasil generate gambar kosong atau tidak valid')

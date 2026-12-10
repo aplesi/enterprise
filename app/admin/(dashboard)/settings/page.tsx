@@ -1030,7 +1030,7 @@ export default function SettingsPage() {
                   AI Image Generator &amp; Router
                 </h2>
                 <p className="text-xs text-[var(--admin-text-secondary)] mt-1">
-                  Atur router visual AI eksternal atau gunakan Cloudflare Workers AI langsung.
+                  Atur AI Image Router (Google Gemini 3.1 Flash Image). Jika gagal atau nonaktif, gambar dapat digenerate langsung oleh agen Muse.ai atau diunggah manual ke Cloudinary.
                 </p>
               </div>
               <div className="flex items-center gap-2.5">
@@ -1055,7 +1055,7 @@ export default function SettingsPage() {
                   />
                 </button>
                 <span className="text-xs font-semibold text-[var(--admin-text)]">
-                  {values['IMAGE_ROUTER_ENABLED'] === 'true' ? 'AI Image Router' : 'Direct Cloudflare'}
+                  {values['IMAGE_ROUTER_ENABLED'] === 'true' ? 'AI Image Router (Gemini)' : 'Nonaktif (Muse.ai / Manual)'}
                 </span>
               </div>
             </div>

@@ -268,7 +268,7 @@ describe('Cloudflare AI Router Worker (9Router Edge Port)', () => {
       expect(env.kv.store.get('ag:cooldown:acc1_example.com')).toBeDefined()
     })
 
-    it('fallback ke Cloudflare Workers AI FLUX-1 jika semua akun Antigravity gagal', async () => {
+    it('mengembalikan HTTP 502 dengan perintah fallback Muse.ai (tanpa FLUX-1) jika semua akun Antigravity gagal', async () => {
       const env = createBaseEnv()
       vi.stubGlobal(
         'fetch',
@@ -290,16 +290,33 @@ describe('Cloudflare AI Router Worker (9Router Edge Port)', () => {
         env
       )
 
-      expect(res.status).toBe(200)
+      expect(res.status).toBe(502)
       const data = (await res.json()) as {
-        data: Array<{ b64_json: string }>
-        provider: string
-        fallback_reason?: string
+        error?: { message?: string; fallback_action?: string }
       }
-      expect(data.data[0].b64_json).toBe('Zmx1eC1mYWxsYmFjaw==')
-      expect(data.provider).toBe('cloudflare-workers-ai (@cf/black-forest-labs/flux-1-schnell)')
-      expect(data.fallback_reason).toContain('Semua percobaan Antigravity gagal')
-      expect(env.AI.run).toHaveBeenCalledTimes(1)
+      expect(data.error?.fallback_action).toBe('muse_generate_image')
+      expect(data.error?.message).toMatch(/Muse\.ai/i)
+      expect(env.AI.run).not.toHaveBeenCalled()
+    })
+
+    it('menolak model gambar non-Gemini dengan HTTP 400', async () => {
+      const env = createBaseEnv()
+      const res = await worker.fetch(
+        new Request('https://ai.aplesi.my.id/v1/images/generations', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer sk-test-router-key',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            prompt: 'Kolam terpal lele',
+            model: '@cf/black-forest-labs/flux-1-schnell',
+          }),
+        }),
+        env
+      )
+      expect(res.status).toBe(400)
+      expect(env.AI.run).not.toHaveBeenCalled()
     })
 
     it('mendukung /v1/chat/completions non-streaming untuk model ag/* dan memfilter part thought', async () => {

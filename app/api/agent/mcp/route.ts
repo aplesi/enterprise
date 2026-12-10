@@ -154,7 +154,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'generate_draft_image',
     description:
-      'Membuat ilustrasi visual artikel melalui AI router dan mengunggahnya ke Cloudinary. Hanya diizinkan untuk artikel berstatus draft.',
+      'Membuat ilustrasi visual artikel melalui AI Router Google Gemini dan mengunggahnya ke Cloudinary. Hanya diizinkan untuk artikel berstatus draft. Jika gagal (HTTP 502 / fallbackAction: muse_generate_image), agen Muse.ai WAJIB men-generate gambar sendiri lalu mengunggahnya lewat upload_draft_image atau upload_article_media.',
     inputSchema: {
       type: 'object',
       properties: {
