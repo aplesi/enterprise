@@ -22,8 +22,14 @@ import {
   verifyAgentBearer,
   type AgentRateLimitBucket,
 } from '@/lib/auth/agent'
+import { GoogleSeoError } from '@/lib/google/auth'
+import { getGscPerformance } from '@/lib/google/gsc'
+import { getGa4Report } from '@/lib/google/ga4'
+import { researchKeywords } from '@/lib/google/keywords'
 import type {
   AgentScope,
+  GscDimension,
+  GscQueryMode,
   McpJsonRpcRequest,
   McpJsonRpcResponse,
   McpToolDefinition,
@@ -262,6 +268,91 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
       openWorldHint: false,
     },
   },
+  {
+    name: 'get_gsc_performance',
+    description:
+      'Mengambil data performa SEO Google Search Console (read-only) untuk aplesi.my.id: top queries, top pages, atau quick-win opportunities (posisi 8-20 dengan impresi tinggi untuk dioptimasi).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        mode: {
+          type: 'string',
+          description:
+            'Mode laporan: "top_queries" (default), "top_pages", atau "opportunities" (query posisi 8-20).',
+        },
+        days: {
+          type: 'number',
+          description: 'Rentang hari ke belakang (1-365, default 28).',
+        },
+        startDate: { type: 'string', description: 'Tanggal mulai opsional format YYYY-MM-DD.' },
+        endDate: { type: 'string', description: 'Tanggal akhir opsional format YYYY-MM-DD.' },
+        rowLimit: { type: 'number', description: 'Maksimal jumlah baris hasil (1-100, default 25).' },
+        queryFilter: { type: 'string', description: 'Filter query yang mengandung kata kunci tertentu.' },
+        pageFilter: { type: 'string', description: 'Filter URL halaman yang mengandung path tertentu.' },
+      },
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'get_ga4_report',
+    description:
+      'Mengambil laporan trafik Google Analytics 4 (read-only) untuk aplesi.my.id: total pageviews, pengguna aktif, sesi, durasi baca, daftar halaman terpopuler, dan sumber trafik.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        days: { type: 'number', description: 'Rentang hari ke belakang (1-365, default 28).' },
+        startDate: { type: 'string', description: 'Tanggal mulai opsional format YYYY-MM-DD.' },
+        endDate: { type: 'string', description: 'Tanggal akhir opsional format YYYY-MM-DD.' },
+        limit: { type: 'number', description: 'Jumlah maksimal halaman terpopuler (1-100, default 20).' },
+      },
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: 'research_keywords',
+    description:
+      'Riset ide kata kunci Indonesia (read-only) menggabungkan Google Autocomplete Indonesia, query asli GSC (bila aktif), dan volume pencarian + kompetisi Google Ads Keyword Planner (bila sudah dikonfigurasi).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        seedKeywords: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Daftar 1-10 kata kunci awal (contoh: ["budidaya ikan nila", "kolam bioflok"]).',
+        },
+        expandPrefixes: {
+          type: 'boolean',
+          description: 'Perluas saran dengan prefix cara/tips/harga/penyakit/pakan (default true).',
+        },
+        includeGoogleAds: {
+          type: 'boolean',
+          description: 'Sertakan volume & kompetisi Google Ads Keyword Planner bila aktif (default true).',
+        },
+        includeGsc: {
+          type: 'boolean',
+          description: 'Cross-reference dengan query asli Google Search Console bila aktif (default true).',
+        },
+        limit: { type: 'number', description: 'Maksimal jumlah ide kata kunci (5-100, default 30).' },
+      },
+      required: ['seedKeywords'],
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+  },
 ] as const
 
 const TOOL_ACCESS_POLICY: Record<string, { scope: AgentScope; bucket: AgentRateLimitBucket }> = {
@@ -274,6 +365,9 @@ const TOOL_ACCESS_POLICY: Record<string, { scope: AgentScope; bucket: AgentRateL
   upload_draft_image: { scope: 'images:generate', bucket: 'media' },
   upload_article_media: { scope: 'images:generate', bucket: 'media' },
   update_article_draft: { scope: 'articles:draft', bucket: 'write' },
+  get_gsc_performance: { scope: 'articles:read', bucket: 'read' },
+  get_ga4_report: { scope: 'articles:read', bucket: 'read' },
+  research_keywords: { scope: 'articles:read', bucket: 'read' },
 }
 
 function jsonRpcResult(
@@ -515,6 +609,51 @@ export async function POST(req: NextRequest) {
           break
         }
 
+        case 'get_gsc_performance': {
+          const rawMode = getOptionalString(toolArgs, 'mode')
+          const mode: GscQueryMode =
+            rawMode === 'top_pages' || rawMode === 'opportunities' ? rawMode : 'top_queries'
+          const rawDims = getOptionalStringArray(toolArgs, 'dimensions')
+          const validDims: GscDimension[] | undefined = rawDims
+            ?.filter((d): d is GscDimension =>
+              d === 'query' || d === 'page' || d === 'country' || d === 'device'
+            )
+          output = await getGscPerformance({
+            mode,
+            days: getOptionalNumber(toolArgs, 'days'),
+            startDate: getOptionalString(toolArgs, 'startDate'),
+            endDate: getOptionalString(toolArgs, 'endDate'),
+            dimensions: validDims && validDims.length > 0 ? validDims : undefined,
+            rowLimit: getOptionalNumber(toolArgs, 'rowLimit'),
+            queryFilter: getOptionalString(toolArgs, 'queryFilter'),
+            pageFilter: getOptionalString(toolArgs, 'pageFilter'),
+          })
+          break
+        }
+
+        case 'get_ga4_report':
+          output = await getGa4Report({
+            days: getOptionalNumber(toolArgs, 'days'),
+            startDate: getOptionalString(toolArgs, 'startDate'),
+            endDate: getOptionalString(toolArgs, 'endDate'),
+            limit: getOptionalNumber(toolArgs, 'limit'),
+          })
+          break
+
+        case 'research_keywords': {
+          const seeds = getOptionalStringArray(toolArgs, 'seedKeywords') || []
+          output = await researchKeywords({
+            seedKeywords: seeds,
+            expandPrefixes:
+              typeof toolArgs.expandPrefixes === 'boolean' ? toolArgs.expandPrefixes : true,
+            includeGoogleAds:
+              typeof toolArgs.includeGoogleAds === 'boolean' ? toolArgs.includeGoogleAds : true,
+            includeGsc: typeof toolArgs.includeGsc === 'boolean' ? toolArgs.includeGsc : true,
+            limit: getOptionalNumber(toolArgs, 'limit'),
+          })
+          break
+        }
+
         default:
           return jsonRpcError(rpcId, -32602, `Tool "${toolName}" tidak didukung.`, headers)
       }
@@ -529,7 +668,7 @@ export async function POST(req: NextRequest) {
         headers
       )
     } catch (err: unknown) {
-      if (err instanceof AgentServiceError) {
+      if (err instanceof AgentServiceError || err instanceof GoogleSeoError) {
         const payload = {
           error: err.message,
           status: err.status,

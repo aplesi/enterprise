@@ -307,3 +307,107 @@ export interface McpJsonRpcResponse {
   error?: McpJsonRpcError
 }
 
+// ==========================================
+// GOOGLE SEO TOOLS (GSC, GA4 & KEYWORD RESEARCH)
+// ==========================================
+
+export interface GoogleSeoConfig {
+  serviceAccountEmail: string
+  serviceAccountPrivateKey: string
+  gscSiteUrl: string
+  ga4PropertyId: string
+  googleAdsDeveloperToken: string
+  googleAdsCustomerId: string
+  googleAdsLoginCustomerId: string
+  googleAdsClientId: string
+  googleAdsClientSecret: string
+  googleAdsRefreshToken: string
+}
+
+export type GscDimension = 'query' | 'page' | 'country' | 'device'
+export type GscQueryMode = 'top_queries' | 'top_pages' | 'opportunities'
+
+export interface GscPerformanceRow {
+  keys: string[]
+  clicks: number
+  impressions: number
+  ctr: number
+  position: number
+}
+
+export interface GscPerformanceResult {
+  siteUrl: string
+  mode: GscQueryMode
+  startDate: string
+  endDate: string
+  dimensions: GscDimension[]
+  totalRows: number
+  rows: GscPerformanceRow[]
+}
+
+export interface Ga4PageMetricRow {
+  pagePath: string
+  pageTitle?: string
+  screenPageViews: number
+  activeUsers: number
+  sessions: number
+  averageSessionDurationSec: number
+  bounceRate: number
+}
+
+export interface Ga4ChannelMetricRow {
+  channel: string
+  sessions: number
+  activeUsers: number
+  screenPageViews: number
+}
+
+export interface Ga4ReportResult {
+  propertyId: string
+  startDate: string
+  endDate: string
+  totals: {
+    screenPageViews: number
+    activeUsers: number
+    sessions: number
+    averageSessionDurationSec: number
+  }
+  topPages: Ga4PageMetricRow[]
+  channels: Ga4ChannelMetricRow[]
+}
+
+export type KeywordCompetitionLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'UNSPECIFIED'
+
+export interface KeywordIdeaItem {
+  keyword: string
+  source: 'google_ads' | 'autocomplete' | 'gsc' | 'combined'
+  avgMonthlySearches?: number | null
+  competition?: KeywordCompetitionLevel
+  competitionIndex?: number | null
+  lowTopOfPageBidMicros?: number | null
+  highTopOfPageBidMicros?: number | null
+  gscImpressions?: number
+  gscClicks?: number
+  gscPosition?: number
+}
+
+export interface KeywordResearchResult {
+  seedKeywords: string[]
+  locale: 'id-ID'
+  sourcesUsed: Array<'google_ads' | 'autocomplete' | 'gsc'>
+  googleAdsConfigured: boolean
+  gscConfigured: boolean
+  totalIdeas: number
+  ideas: KeywordIdeaItem[]
+  warnings?: string[]
+}
+
+export interface GoogleSeoTestResult {
+  service: 'gsc' | 'ga4' | 'google_ads'
+  success: boolean
+  message: string
+  latencyMs: number
+  details?: Record<string, unknown>
+}
+
+

@@ -573,7 +573,7 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
           }>
         }
       }
-      expect(listJson.result.tools).toHaveLength(9)
+      expect(listJson.result.tools).toHaveLength(12)
       const names = listJson.result.tools.map((t) => t.name)
       expect(names).toEqual([
         'search_articles',
@@ -585,6 +585,9 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
         'upload_draft_image',
         'upload_article_media',
         'update_article_draft',
+        'get_gsc_performance',
+        'get_ga4_report',
+        'research_keywords',
       ])
       const draftTool = listJson.result.tools.find((t) => t.name === 'create_article_draft')
       expect(draftTool?.annotations.readOnlyHint).toBe(false)

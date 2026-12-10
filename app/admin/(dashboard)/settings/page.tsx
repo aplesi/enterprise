@@ -29,8 +29,9 @@ import {
   Bot,
   Copy,
   ShieldCheck,
+  Globe,
 } from 'lucide-react'
-import type { AiImageTestResult } from '@/types'
+import type { AiImageTestResult, GoogleSeoTestResult } from '@/types'
 
 const IMAGE_MODEL_PRESETS = [
   'ag/gemini-3.1-flash-image-16x9',
@@ -224,6 +225,10 @@ export default function SettingsPage() {
   // Muse.ai Agent state
   const [copiedField, setCopiedField] = useState<string | null>(null)
 
+  // Google SEO (GSC, GA4, Keyword Planner) state
+  const [testingGoogleSeo, setTestingGoogleSeo] = useState<'gsc' | 'ga4' | 'google_ads' | null>(null)
+  const [googleSeoTestResult, setGoogleSeoTestResult] = useState<GoogleSeoTestResult | null>(null)
+
   useEffect(() => {
     fetch('/api/settings')
       .then((r) => r.json())
@@ -363,6 +368,86 @@ export default function SettingsPage() {
       })
     } finally {
       setTestingImage(false)
+    }
+  }
+
+  async function simpanGoogleSeo() {
+    setSaving(true)
+    setError('')
+    try {
+      const payload = {
+        GOOGLE_SERVICE_ACCOUNT_EMAIL: values['GOOGLE_SERVICE_ACCOUNT_EMAIL'] || '',
+        GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: values['GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY'] || '',
+        GSC_SITE_URL: values['GSC_SITE_URL'] || 'sc-domain:aplesi.my.id',
+        GA4_PROPERTY_ID: values['GA4_PROPERTY_ID'] || '',
+        GOOGLE_ADS_DEVELOPER_TOKEN: values['GOOGLE_ADS_DEVELOPER_TOKEN'] || '',
+        GOOGLE_ADS_CUSTOMER_ID: values['GOOGLE_ADS_CUSTOMER_ID'] || '',
+        GOOGLE_ADS_LOGIN_CUSTOMER_ID: values['GOOGLE_ADS_LOGIN_CUSTOMER_ID'] || '',
+        GOOGLE_ADS_CLIENT_ID: values['GOOGLE_ADS_CLIENT_ID'] || '',
+        GOOGLE_ADS_CLIENT_SECRET: values['GOOGLE_ADS_CLIENT_SECRET'] || '',
+        GOOGLE_ADS_REFRESH_TOKEN: values['GOOGLE_ADS_REFRESH_TOKEN'] || '',
+      }
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const data = (await res.json()) as { success?: boolean; error?: string }
+      if (!data.success) throw new Error(data.error || 'Gagal menyimpan pengaturan Google SEO')
+      setSaved((prev) => ({
+        ...prev,
+        GOOGLE_SERVICE_ACCOUNT_EMAIL: true,
+        GOOGLE_ADS_DEVELOPER_TOKEN: true,
+      }))
+      setTimeout(() => {
+        setSaved((prev) => {
+          const copy = { ...prev }
+          delete copy.GOOGLE_SERVICE_ACCOUNT_EMAIL
+          delete copy.GOOGLE_ADS_DEVELOPER_TOKEN
+          return copy
+        })
+      }, 3000)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan Google SEO')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function testGoogleSeoConnection(service: 'gsc' | 'ga4' | 'google_ads') {
+    setTestingGoogleSeo(service)
+    setGoogleSeoTestResult(null)
+    try {
+      const res = await fetch('/api/settings/test-google-seo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          service,
+          overrides: {
+            serviceAccountEmail: values['GOOGLE_SERVICE_ACCOUNT_EMAIL'] || '',
+            serviceAccountPrivateKey: values['GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY'] || '',
+            gscSiteUrl: values['GSC_SITE_URL'] || 'sc-domain:aplesi.my.id',
+            ga4PropertyId: values['GA4_PROPERTY_ID'] || '',
+            googleAdsDeveloperToken: values['GOOGLE_ADS_DEVELOPER_TOKEN'] || '',
+            googleAdsCustomerId: values['GOOGLE_ADS_CUSTOMER_ID'] || '',
+            googleAdsLoginCustomerId: values['GOOGLE_ADS_LOGIN_CUSTOMER_ID'] || '',
+            googleAdsClientId: values['GOOGLE_ADS_CLIENT_ID'] || '',
+            googleAdsClientSecret: values['GOOGLE_ADS_CLIENT_SECRET'] || '',
+            googleAdsRefreshToken: values['GOOGLE_ADS_REFRESH_TOKEN'] || '',
+          },
+        }),
+      })
+      const data = (await res.json()) as GoogleSeoTestResult
+      setGoogleSeoTestResult(data)
+    } catch (err: unknown) {
+      setGoogleSeoTestResult({
+        service,
+        success: false,
+        latencyMs: 0,
+        message: err instanceof Error ? err.message : 'Gagal menghubungi server pengujian Google SEO',
+      })
+    } finally {
+      setTestingGoogleSeo(null)
     }
   }
 
@@ -1533,6 +1618,254 @@ export default function SettingsPage() {
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Integrasi Google SEO untuk Jon (GSC, GA4 & Keyword Planner) */}
+          <div className="pt-5 border-t border-[var(--admin-border)] space-y-5">
+            <div>
+              <h3 className="text-base font-bold text-[var(--admin-text)] flex items-center gap-2">
+                <Globe className="h-5 w-5 text-[var(--admin-accent-text)]" />
+                Integrasi Google SEO untuk Jon (GSC, GA4 &amp; Keyword Planner)
+              </h3>
+              <p className="text-xs text-[var(--admin-text-secondary)] mt-1">
+                Menyediakan tool MCP read-only <code className="font-mono">get_gsc_performance</code>,{' '}
+                <code className="font-mono">get_ga4_report</code>, dan{' '}
+                <code className="font-mono">research_keywords</code>. Google Autocomplete Indonesia langsung aktif tanpa API key.
+              </p>
+            </div>
+
+            {/* Tahap 1: GSC & GA4 */}
+            <div className="admin-card-muted p-4 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--admin-text)]">
+                  Tahap 1 — Google Search Console &amp; GA4 (Gratis via Service Account)
+                </span>
+                {saved['GOOGLE_SERVICE_ACCOUNT_EMAIL'] && (
+                  <span className="inline-flex items-center gap-1 text-xs text-[var(--admin-accent-text)] font-semibold">
+                    <Check className="h-3.5 w-3.5" /> Tersimpan
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1">
+                    Service Account Email
+                  </label>
+                  <input
+                    type="text"
+                    value={values['GOOGLE_SERVICE_ACCOUNT_EMAIL'] || ''}
+                    onChange={(e) =>
+                      setValues((prev) => ({ ...prev, GOOGLE_SERVICE_ACCOUNT_EMAIL: e.target.value }))
+                    }
+                    placeholder="aplesi-seo-bot@project-id.iam.gserviceaccount.com"
+                    className="admin-input w-full text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1">
+                    GSC Site URL
+                  </label>
+                  <input
+                    type="text"
+                    value={values['GSC_SITE_URL'] || ''}
+                    onChange={(e) => setValues((prev) => ({ ...prev, GSC_SITE_URL: e.target.value }))}
+                    placeholder="sc-domain:aplesi.my.id"
+                    className="admin-input w-full text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1">
+                    GA4 Property ID (angka)
+                  </label>
+                  <input
+                    type="text"
+                    value={values['GA4_PROPERTY_ID'] || ''}
+                    onChange={(e) => setValues((prev) => ({ ...prev, GA4_PROPERTY_ID: e.target.value }))}
+                    placeholder="123456789"
+                    className="admin-input w-full text-sm font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1">
+                  Service Account Private Key (PEM PKCS#8 dari JSON Key Google Cloud)
+                </label>
+                <textarea
+                  rows={3}
+                  value={values['GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY'] || ''}
+                  onChange={(e) =>
+                    setValues((prev) => ({
+                      ...prev,
+                      GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: e.target.value,
+                    }))
+                  }
+                  placeholder="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
+                  className="admin-input w-full text-xs font-mono resize-y"
+                />
+              </div>
+            </div>
+
+            {/* Tahap 2: Google Ads Keyword Planner */}
+            <div className="admin-card-muted p-4 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--admin-text)]">
+                  Tahap 2 — Google Ads Keyword Planner (Opsional, Volume &amp; Kompetisi)
+                </span>
+                {saved['GOOGLE_ADS_DEVELOPER_TOKEN'] && (
+                  <span className="inline-flex items-center gap-1 text-xs text-[var(--admin-accent-text)] font-semibold">
+                    <Check className="h-3.5 w-3.5" /> Tersimpan
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1">
+                    Developer Token (Basic Access)
+                  </label>
+                  <input
+                    type={show['GOOGLE_ADS_DEVELOPER_TOKEN'] ? 'text' : 'password'}
+                    value={values['GOOGLE_ADS_DEVELOPER_TOKEN'] || ''}
+                    onChange={(e) =>
+                      setValues((prev) => ({ ...prev, GOOGLE_ADS_DEVELOPER_TOKEN: e.target.value }))
+                    }
+                    placeholder="Developer Token Google Ads"
+                    className="admin-input w-full text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1">
+                    Customer ID (10 digit tanpa strip)
+                  </label>
+                  <input
+                    type="text"
+                    value={values['GOOGLE_ADS_CUSTOMER_ID'] || ''}
+                    onChange={(e) =>
+                      setValues((prev) => ({ ...prev, GOOGLE_ADS_CUSTOMER_ID: e.target.value }))
+                    }
+                    placeholder="1234567890"
+                    className="admin-input w-full text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1">
+                    Login Customer ID / MCC (opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={values['GOOGLE_ADS_LOGIN_CUSTOMER_ID'] || ''}
+                    onChange={(e) =>
+                      setValues((prev) => ({
+                        ...prev,
+                        GOOGLE_ADS_LOGIN_CUSTOMER_ID: e.target.value,
+                      }))
+                    }
+                    placeholder="9876543210"
+                    className="admin-input w-full text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1">
+                    OAuth Client ID
+                  </label>
+                  <input
+                    type="text"
+                    value={values['GOOGLE_ADS_CLIENT_ID'] || ''}
+                    onChange={(e) =>
+                      setValues((prev) => ({ ...prev, GOOGLE_ADS_CLIENT_ID: e.target.value }))
+                    }
+                    placeholder="xxxx.apps.googleusercontent.com"
+                    className="admin-input w-full text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1">
+                    OAuth Client Secret
+                  </label>
+                  <input
+                    type={show['GOOGLE_ADS_CLIENT_SECRET'] ? 'text' : 'password'}
+                    value={values['GOOGLE_ADS_CLIENT_SECRET'] || ''}
+                    onChange={(e) =>
+                      setValues((prev) => ({ ...prev, GOOGLE_ADS_CLIENT_SECRET: e.target.value }))
+                    }
+                    placeholder="GOCSPX-..."
+                    className="admin-input w-full text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1">
+                    OAuth Refresh Token
+                  </label>
+                  <input
+                    type={show['GOOGLE_ADS_REFRESH_TOKEN'] ? 'text' : 'password'}
+                    value={values['GOOGLE_ADS_REFRESH_TOKEN'] || ''}
+                    onChange={(e) =>
+                      setValues((prev) => ({ ...prev, GOOGLE_ADS_REFRESH_TOKEN: e.target.value }))
+                    }
+                    placeholder="1//0g..."
+                    className="admin-input w-full text-sm font-mono"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={simpanGoogleSeo}
+                disabled={saving}
+                className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
+              >
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                Simpan Pengaturan Google SEO
+              </button>
+              <button
+                type="button"
+                onClick={() => void testGoogleSeoConnection('gsc')}
+                disabled={testingGoogleSeo !== null}
+                className="admin-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold disabled:opacity-50"
+              >
+                {testingGoogleSeo === 'gsc' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                Tes GSC
+              </button>
+              <button
+                type="button"
+                onClick={() => void testGoogleSeoConnection('ga4')}
+                disabled={testingGoogleSeo !== null}
+                className="admin-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold disabled:opacity-50"
+              >
+                {testingGoogleSeo === 'ga4' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                Tes GA4
+              </button>
+              <button
+                type="button"
+                onClick={() => void testGoogleSeoConnection('google_ads')}
+                disabled={testingGoogleSeo !== null}
+                className="admin-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold disabled:opacity-50"
+              >
+                {testingGoogleSeo === 'google_ads' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : null}
+                Tes Keyword Planner
+              </button>
+            </div>
+
+            {googleSeoTestResult && (
+              <div
+                className={`rounded-lg border p-3.5 text-xs ${
+                  googleSeoTestResult.success
+                    ? 'border-[var(--admin-accent)] bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)]'
+                    : 'border-[var(--admin-danger)] bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]'
+                }`}
+              >
+                <div className="font-semibold">
+                  [{googleSeoTestResult.service.toUpperCase()}] {googleSeoTestResult.message}
+                  {googleSeoTestResult.latencyMs > 0 ? ` (${googleSeoTestResult.latencyMs} ms)` : ''}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
