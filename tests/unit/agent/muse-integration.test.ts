@@ -214,14 +214,15 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
       expect(evilHeaders['X-Robots-Tag']).toBe('noindex, nofollow')
     })
 
-    it('menegakkan rate limit write 5/jam dan media 30/jam berbasis KV', async () => {
-      for (let i = 0; i < 5; i += 1) {
+    it('menegakkan rate limit write 20/jam dan media 30/jam berbasis KV', async () => {
+      for (let i = 0; i < 20; i += 1) {
         const res = await checkAgentRateLimit('key_test001', 'write')
         expect(res.allowed).toBe(true)
+        expect(res.limit).toBe(20)
       }
-      const sixth = await checkAgentRateLimit('key_test001', 'write')
-      expect(sixth.allowed).toBe(false)
-      expect(sixth.remaining).toBe(0)
+      const twentyFirst = await checkAgentRateLimit('key_test001', 'write')
+      expect(twentyFirst.allowed).toBe(false)
+      expect(twentyFirst.remaining).toBe(0)
 
       for (let i = 0; i < 30; i += 1) {
         const res = await checkAgentRateLimit('key_test002', 'media')

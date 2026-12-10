@@ -26,7 +26,7 @@ export type AgentRateLimitBucket = 'read' | 'write' | 'media'
 
 const RATE_LIMIT_CONFIG: Record<AgentRateLimitBucket, { limit: number; windowSeconds: number }> = {
   read: { limit: 60, windowSeconds: 60 },
-  write: { limit: 5, windowSeconds: 3600 },
+  write: { limit: 20, windowSeconds: 3600 },
   media: { limit: 30, windowSeconds: 3600 },
 }
 
@@ -312,7 +312,7 @@ export async function verifyMuseWebhookSignature(
 /**
  * Rate limiter berbasis Cloudflare KV dengan fixed-window TTL:
  * - read : maks 60 request / menit
- * - write: maks 5 request / jam
+ * - write: maks 20 request / jam
  * - media: maks 30 request / jam (unggah/generate gambar tutorial multi-gambar)
  */
 export async function checkAgentRateLimit(

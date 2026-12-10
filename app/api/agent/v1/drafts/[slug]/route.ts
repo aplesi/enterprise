@@ -41,7 +41,7 @@ export async function PATCH(
     return NextResponse.json(
       {
         success: false,
-        error: 'Batas permintaan tulis agen (5/jam) telah terlampaui. Coba lagi nanti.',
+        error: 'Batas permintaan tulis agen (20/jam) telah terlampaui. Coba lagi nanti.',
       },
       { status: 429, headers }
     )

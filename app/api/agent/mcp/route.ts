@@ -542,7 +542,7 @@ export async function POST(req: NextRequest) {
         policy.bucket === 'media'
           ? 'Batas permintaan media agen (30/jam) telah terlampaui.'
           : policy.bucket === 'write'
-            ? 'Batas permintaan tulis agen (5/jam) telah terlampaui.'
+            ? 'Batas permintaan tulis agen (20/jam) telah terlampaui.'
             : 'Batas permintaan baca agen (60/menit) telah terlampaui.'
       return jsonRpcError(rpcId, -32029, rateLimitMessage, headers, 429)
     }
