@@ -2,8 +2,8 @@
 // Client Google Search Console Search Analytics API (read-only) untuk Cloudflare Workers.
 
 import {
+  getGoogleSeoAccessToken,
   getGoogleSeoConfig,
-  getGoogleServiceAccountAccessToken,
   GoogleSeoError,
 } from '@/lib/google/auth'
 import type {
@@ -66,7 +66,7 @@ export async function getGscPerformance(
     throw new GoogleSeoError('GSC_SITE_URL belum dikonfigurasi (contoh: sc-domain:aplesi.my.id).', 503)
   }
 
-  const accessToken = await getGoogleServiceAccountAccessToken(
+  const accessToken = await getGoogleSeoAccessToken(
     [GSC_READONLY_SCOPE],
     config,
     Boolean(params.bypassTokenCache)

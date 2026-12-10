@@ -3,6 +3,7 @@ import { generateKeyPairSync } from 'node:crypto'
 import { NextRequest } from 'next/server'
 import * as kvModule from '@/lib/cloudflare/kv'
 import {
+  getGoogleSeoAccessToken,
   getGoogleServiceAccountAccessToken,
   signServiceAccountJwt,
 } from '@/lib/google/auth'
@@ -20,6 +21,9 @@ const { privateKey: TEST_RSA_PRIVATE_KEY_PEM } = generateKeyPairSync('rsa', {
 
 function buildBaseConfig(overrides: Partial<GoogleSeoConfig> = {}): GoogleSeoConfig {
   return {
+    oauthClientId: '',
+    oauthClientSecret: '',
+    oauthRefreshToken: '',
     serviceAccountEmail: 'aplesi-seo@test-proj.iam.gserviceaccount.com',
     serviceAccountPrivateKey: TEST_RSA_PRIVATE_KEY_PEM,
     gscSiteUrl: 'sc-domain:aplesi.my.id',
@@ -90,6 +94,32 @@ describe('Google SEO Tools (GSC, GA4, Autocomplete & Google Ads Keyword Planner)
       expect(token1).toBe('ya29.mock-sa-token')
       expect(token2).toBe('ya29.mock-sa-token')
       expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('memprioritaskan OAuth 2.0 Refresh Token (aplesi.co@gmail.com) dibanding Service Account bila dikonfigurasi', async () => {
+      vi.spyOn(kvModule, 'kvGet').mockResolvedValue(null)
+      vi.spyOn(kvModule, 'kvSet').mockResolvedValue(true)
+
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ access_token: 'ya29.mock-oauth-token', expires_in: 3600 }), {
+          status: 200,
+        })
+      )
+      globalThis.fetch = fetchMock as unknown as typeof fetch
+
+      const cfg = buildBaseConfig({
+        oauthClientId: 'cid-123.apps.googleusercontent.com',
+        oauthClientSecret: 'csec-123',
+        oauthRefreshToken: '1//0g-refresh-token',
+      })
+      const token = await getGoogleSeoAccessToken(
+        ['https://www.googleapis.com/auth/webmasters.readonly'],
+        cfg
+      )
+
+      expect(token).toBe('ya29.mock-oauth-token')
+      const bodyStr = String(fetchMock.mock.calls[0]?.[1]?.body ?? '')
+      expect(bodyStr).toContain('grant_type=refresh_token')
     })
   })
 

@@ -312,6 +312,9 @@ export interface McpJsonRpcResponse {
 // ==========================================
 
 export interface GoogleSeoConfig {
+  oauthClientId: string
+  oauthClientSecret: string
+  oauthRefreshToken: string
   serviceAccountEmail: string
   serviceAccountPrivateKey: string
   gscSiteUrl: string

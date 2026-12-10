@@ -8,7 +8,7 @@ import {
   getGoogleSeoConfig,
   GoogleSeoError,
   isGoogleAdsConfigured,
-  isServiceAccountConfigured,
+  isGoogleSeoAuthConfigured,
 } from '@/lib/google/auth'
 import { getGscPerformance } from '@/lib/google/gsc'
 import type {
@@ -185,7 +185,7 @@ export async function researchKeywords(
   const limit = Math.min(Math.max(5, Math.floor(params.limit ?? 30)), 100)
   const config = await getGoogleSeoConfig(params.configOverride)
   const adsConfigured = isGoogleAdsConfigured(config)
-  const gscConfigured = isServiceAccountConfigured(config) && Boolean(config.gscSiteUrl)
+  const gscConfigured = isGoogleSeoAuthConfigured(config) && Boolean(config.gscSiteUrl)
 
   const includeAutocomplete = params.includeAutocomplete !== false
   const includeGsc = params.includeGsc !== false && gscConfigured

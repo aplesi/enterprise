@@ -2,8 +2,8 @@
 // Client Google Analytics 4 Data API v1beta (read-only) untuk Cloudflare Workers.
 
 import {
+  getGoogleSeoAccessToken,
   getGoogleSeoConfig,
-  getGoogleServiceAccountAccessToken,
   GoogleSeoError,
 } from '@/lib/google/auth'
 import type {
@@ -112,7 +112,7 @@ export async function getGa4Report(params: Ga4ReportParams = {}): Promise<Ga4Rep
     )
   }
 
-  const accessToken = await getGoogleServiceAccountAccessToken(
+  const accessToken = await getGoogleSeoAccessToken(
     [GA4_READONLY_SCOPE],
     config,
     Boolean(params.bypassTokenCache)

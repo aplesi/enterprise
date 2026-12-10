@@ -24,7 +24,7 @@ export class GoogleSeoError extends Error {
 export async function getGoogleSeoConfig(
   overrides?: Partial<GoogleSeoConfig>
 ): Promise<GoogleSeoConfig> {
-  let kvValues: Array<string | null> = Array(10).fill(null)
+  let kvValues: Array<string | null> = Array(13).fill(null)
 
   try {
     kvValues = await Promise.all([
@@ -38,6 +38,9 @@ export async function getGoogleSeoConfig(
       kvGet('settings:GOOGLE_ADS_CLIENT_ID'),
       kvGet('settings:GOOGLE_ADS_CLIENT_SECRET'),
       kvGet('settings:GOOGLE_ADS_REFRESH_TOKEN'),
+      kvGet('settings:GOOGLE_SEO_OAUTH_CLIENT_ID'),
+      kvGet('settings:GOOGLE_SEO_OAUTH_CLIENT_SECRET'),
+      kvGet('settings:GOOGLE_SEO_OAUTH_REFRESH_TOKEN'),
     ])
   } catch {
     // Fallback ke process.env bila KV tidak tersedia
@@ -58,6 +61,17 @@ export async function getGoogleSeoConfig(
   )
 
   return {
+    oauthClientId: pick(overrides?.oauthClientId, kvValues[10], 'GOOGLE_SEO_OAUTH_CLIENT_ID'),
+    oauthClientSecret: pick(
+      overrides?.oauthClientSecret,
+      kvValues[11],
+      'GOOGLE_SEO_OAUTH_CLIENT_SECRET'
+    ),
+    oauthRefreshToken: pick(
+      overrides?.oauthRefreshToken,
+      kvValues[12],
+      'GOOGLE_SEO_OAUTH_REFRESH_TOKEN'
+    ),
     serviceAccountEmail: pick(
       overrides?.serviceAccountEmail,
       kvValues[0],
@@ -95,8 +109,16 @@ export async function getGoogleSeoConfig(
   }
 }
 
+export function isGoogleSeoOAuthConfigured(config: GoogleSeoConfig): boolean {
+  return Boolean(config.oauthClientId && config.oauthClientSecret && config.oauthRefreshToken)
+}
+
 export function isServiceAccountConfigured(config: GoogleSeoConfig): boolean {
   return Boolean(config.serviceAccountEmail && config.serviceAccountPrivateKey)
+}
+
+export function isGoogleSeoAuthConfigured(config: GoogleSeoConfig): boolean {
+  return isGoogleSeoOAuthConfigured(config) || isServiceAccountConfigured(config)
 }
 
 export function isGoogleAdsConfigured(config: GoogleSeoConfig): boolean {
@@ -282,6 +304,85 @@ export async function getGoogleServiceAccountAccessToken(
   }
 
   return res.data.access_token
+}
+
+/**
+ * Menukar OAuth2 Refresh Token akun pemilik (aplesi.co@gmail.com) menjadi Access Token
+ * untuk GSC & GA4 (cache KV 50 menit).
+ */
+export async function getGoogleSeoOAuthAccessToken(
+  config: GoogleSeoConfig,
+  bypassCache = false
+): Promise<string> {
+  if (!isGoogleSeoOAuthConfigured(config)) {
+    throw new GoogleSeoError(
+      'Google OAuth 2.0 untuk GSC/GA4 belum dikonfigurasi. Isi Client ID, Client Secret, dan klik Hubungkan Akun Google di /admin/settings.',
+      503
+    )
+  }
+
+  const cacheKey = `google:seo_oauth_token:${await shortHash(`${config.oauthClientId}|${config.oauthRefreshToken.slice(-12)}`)}`
+  if (!bypassCache) {
+    try {
+      const cached = await kvGet(cacheKey)
+      if (cached && cached.trim()) return cached.trim()
+    } catch {
+      // Abaikan error cache KV
+    }
+  }
+
+  const body = new URLSearchParams({
+    client_id: config.oauthClientId,
+    client_secret: config.oauthClientSecret,
+    refresh_token: config.oauthRefreshToken,
+    grant_type: 'refresh_token',
+  })
+
+  const res = await fetchJsonWithTimeout<{ access_token?: string; error_description?: string; error?: string }>(
+    GOOGLE_TOKEN_ENDPOINT,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    }
+  )
+
+  if (!res.ok || !res.data.access_token) {
+    const errDetail = res.data.error_description || res.data.error || res.rawText.slice(0, 200)
+    throw new GoogleSeoError(
+      `Autentikasi OAuth 2.0 Google SEO gagal (HTTP ${res.status}): ${errDetail}`,
+      res.status >= 400 && res.status < 500 ? 401 : 502
+    )
+  }
+
+  try {
+    await kvSet(cacheKey, res.data.access_token, TOKEN_CACHE_TTL_SEC)
+  } catch {
+    // Abaikan kegagalan simpan cache
+  }
+
+  return res.data.access_token
+}
+
+/**
+ * Mengambil Access Token untuk GSC/GA4: memprioritaskan OAuth 2.0 (aplesi.co@gmail.com),
+ * lalu fallback ke Service Account RS256 JWT bila tersedia.
+ */
+export async function getGoogleSeoAccessToken(
+  scopes: string[],
+  config: GoogleSeoConfig,
+  bypassCache = false
+): Promise<string> {
+  if (isGoogleSeoOAuthConfigured(config)) {
+    return getGoogleSeoOAuthAccessToken(config, bypassCache)
+  }
+  if (isServiceAccountConfigured(config)) {
+    return getGoogleServiceAccountAccessToken(scopes, config, bypassCache)
+  }
+  throw new GoogleSeoError(
+    'Kredensial Google SEO belum dikonfigurasi. Hubungkan akun Google via OAuth 2.0 atau isi Service Account di /admin/settings.',
+    503
+  )
 }
 
 /**

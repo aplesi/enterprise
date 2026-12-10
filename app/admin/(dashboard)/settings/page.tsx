@@ -227,6 +227,7 @@ export default function SettingsPage() {
 
   // Google SEO (GSC, GA4, Keyword Planner) state
   const [testingGoogleSeo, setTestingGoogleSeo] = useState<'gsc' | 'ga4' | 'google_ads' | null>(null)
+  const [connectingGoogleOAuth, setConnectingGoogleOAuth] = useState(false)
   const [googleSeoTestResult, setGoogleSeoTestResult] = useState<GoogleSeoTestResult | null>(null)
 
   useEffect(() => {
@@ -376,6 +377,9 @@ export default function SettingsPage() {
     setError('')
     try {
       const payload = {
+        GOOGLE_SEO_OAUTH_CLIENT_ID: values['GOOGLE_SEO_OAUTH_CLIENT_ID'] || '',
+        GOOGLE_SEO_OAUTH_CLIENT_SECRET: values['GOOGLE_SEO_OAUTH_CLIENT_SECRET'] || '',
+        GOOGLE_SEO_OAUTH_REFRESH_TOKEN: values['GOOGLE_SEO_OAUTH_REFRESH_TOKEN'] || '',
         GOOGLE_SERVICE_ACCOUNT_EMAIL: values['GOOGLE_SERVICE_ACCOUNT_EMAIL'] || '',
         GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: values['GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY'] || '',
         GSC_SITE_URL: values['GSC_SITE_URL'] || 'sc-domain:aplesi.my.id',
@@ -424,6 +428,9 @@ export default function SettingsPage() {
         body: JSON.stringify({
           service,
           overrides: {
+            oauthClientId: values['GOOGLE_SEO_OAUTH_CLIENT_ID'] || '',
+            oauthClientSecret: values['GOOGLE_SEO_OAUTH_CLIENT_SECRET'] || '',
+            oauthRefreshToken: values['GOOGLE_SEO_OAUTH_REFRESH_TOKEN'] || '',
             serviceAccountEmail: values['GOOGLE_SERVICE_ACCOUNT_EMAIL'] || '',
             serviceAccountPrivateKey: values['GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY'] || '',
             gscSiteUrl: values['GSC_SITE_URL'] || 'sc-domain:aplesi.my.id',
@@ -448,6 +455,38 @@ export default function SettingsPage() {
       })
     } finally {
       setTestingGoogleSeo(null)
+    }
+  }
+
+  async function connectGoogleSeoOAuth() {
+    setConnectingGoogleOAuth(true)
+    setGoogleSeoTestResult(null)
+    try {
+      const res = await fetch('/api/settings/google-seo-oauth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clientId: values['GOOGLE_SEO_OAUTH_CLIENT_ID'] || '',
+          clientSecret: values['GOOGLE_SEO_OAUTH_CLIENT_SECRET'] || '',
+        }),
+      })
+      const data = (await res.json()) as {
+        success?: boolean
+        error?: string
+        data?: { authUrl?: string }
+      }
+      if (!res.ok || !data.success || !data.data?.authUrl) {
+        throw new Error(data.error || 'Gagal memulai otorisasi Google OAuth 2.0')
+      }
+      window.location.href = data.data.authUrl
+    } catch (err: unknown) {
+      setGoogleSeoTestResult({
+        service: 'gsc',
+        success: false,
+        latencyMs: 0,
+        message: err instanceof Error ? err.message : 'Gagal memulai otorisasi Google OAuth 2.0',
+      })
+      setConnectingGoogleOAuth(false)
     }
   }
 
@@ -1638,13 +1677,90 @@ export default function SettingsPage() {
             <div className="admin-card-muted p-4 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-[var(--admin-text)]">
-                  Tahap 1 — Google Search Console &amp; GA4 (Gratis via Service Account)
+                  Tahap 1 — Google Search Console &amp; GA4 (OAuth 2.0 Rekomendasi / Service Account)
                 </span>
                 {saved['GOOGLE_SERVICE_ACCOUNT_EMAIL'] && (
                   <span className="inline-flex items-center gap-1 text-xs text-[var(--admin-accent-text)] font-semibold">
                     <Check className="h-3.5 w-3.5" /> Tersimpan
                   </span>
                 )}
+              </div>
+
+              <div className="rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface)] p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[var(--admin-text)]">
+                    OAuth 2.0 Akun Pemilik (aplesi.co@gmail.com) — Langsung Jalan Tanpa Tambah User GSC
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void connectGoogleSeoOAuth()}
+                    disabled={connectingGoogleOAuth}
+                    className="admin-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                  >
+                    {connectingGoogleOAuth ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Globe className="h-3.5 w-3.5" />
+                    )}
+                    Hubungkan Akun Google (OAuth)
+                  </button>
+                </div>
+                <p className="text-[11px] text-[var(--admin-text-muted)]">
+                  Authorized Redirect URI di Google Cloud Console:{' '}
+                  <code className="font-mono text-[var(--admin-accent-text)]">
+                    https://aplesi.my.id/api/settings/google-seo-oauth
+                  </code>
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1">
+                      OAuth Client ID
+                    </label>
+                    <input
+                      type="text"
+                      value={values['GOOGLE_SEO_OAUTH_CLIENT_ID'] || ''}
+                      onChange={(e) =>
+                        setValues((prev) => ({ ...prev, GOOGLE_SEO_OAUTH_CLIENT_ID: e.target.value }))
+                      }
+                      placeholder="xxxx.apps.googleusercontent.com"
+                      className="admin-input w-full text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1">
+                      OAuth Client Secret
+                    </label>
+                    <input
+                      type={show['GOOGLE_SEO_OAUTH_CLIENT_SECRET'] ? 'text' : 'password'}
+                      value={values['GOOGLE_SEO_OAUTH_CLIENT_SECRET'] || ''}
+                      onChange={(e) =>
+                        setValues((prev) => ({
+                          ...prev,
+                          GOOGLE_SEO_OAUTH_CLIENT_SECRET: e.target.value,
+                        }))
+                      }
+                      placeholder="GOCSPX-..."
+                      className="admin-input w-full text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1">
+                      OAuth Refresh Token (otomatis terisi)
+                    </label>
+                    <input
+                      type={show['GOOGLE_SEO_OAUTH_REFRESH_TOKEN'] ? 'text' : 'password'}
+                      value={values['GOOGLE_SEO_OAUTH_REFRESH_TOKEN'] || ''}
+                      onChange={(e) =>
+                        setValues((prev) => ({
+                          ...prev,
+                          GOOGLE_SEO_OAUTH_REFRESH_TOKEN: e.target.value,
+                        }))
+                      }
+                      placeholder="1//0g..."
+                      className="admin-input w-full text-xs font-mono"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
