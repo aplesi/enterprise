@@ -65,17 +65,23 @@ describe('Cloudinary Storage & D1-First CMS Unit Tests', () => {
   })
 
   describe('toOptimizedCloudinaryUrl', () => {
-    it('menyisipkan f_auto,q_auto setelah /image/upload/ bila belum ada', () => {
+    it('menyisipkan f_auto,q_auto,w_1200,c_limit setelah /image/upload/ bila belum ada', () => {
       const raw = 'https://res.cloudinary.com/aplesi/image/upload/v1700000000/aplesi/artikel/lele.webp'
       expect(toOptimizedCloudinaryUrl(raw)).toBe(
-        'https://res.cloudinary.com/aplesi/image/upload/f_auto,q_auto/v1700000000/aplesi/artikel/lele.webp'
+        'https://res.cloudinary.com/aplesi/image/upload/f_auto,q_auto,w_1200,c_limit/v1700000000/aplesi/artikel/lele.webp'
+      )
+      expect(toOptimizedCloudinaryUrl(raw, 800)).toBe(
+        'https://res.cloudinary.com/aplesi/image/upload/f_auto,q_auto,w_800,c_limit/v1700000000/aplesi/artikel/lele.webp'
       )
     })
 
-    it('idempoten jika f_auto,q_auto sudah ada dan tidak mengubah URL non-Cloudinary', () => {
-      const already =
+    it('meng-upgrade URL lama f_auto,q_auto tanpa w_, idempoten bila sudah lengkap, dan tidak mengubah URL non-Cloudinary', () => {
+      const legacy =
         'https://res.cloudinary.com/aplesi/image/upload/f_auto,q_auto/v1700/aplesi/artikel/lele.webp'
-      expect(toOptimizedCloudinaryUrl(already)).toBe(already)
+      const full =
+        'https://res.cloudinary.com/aplesi/image/upload/f_auto,q_auto,w_1200,c_limit/v1700/aplesi/artikel/lele.webp'
+      expect(toOptimizedCloudinaryUrl(legacy)).toBe(full)
+      expect(toOptimizedCloudinaryUrl(full)).toBe(full)
       expect(toOptimizedCloudinaryUrl('/images/artikel/lama.webp')).toBe('/images/artikel/lama.webp')
     })
   })
@@ -137,7 +143,7 @@ describe('Cloudinary Storage & D1-First CMS Unit Tests', () => {
       })
 
       expect(result.url).toBe(
-        'https://res.cloudinary.com/demo-cloud/image/upload/f_auto,q_auto/v1/aplesi/artikel/lele.webp'
+        'https://res.cloudinary.com/demo-cloud/image/upload/f_auto,q_auto,w_1200,c_limit/v1/aplesi/artikel/lele.webp'
       )
       expect(result.publicId).toBe('aplesi/artikel/lele')
       expect(result.width).toBe(1200)

@@ -142,23 +142,41 @@ export async function buildCloudinarySignature(
   return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+export const DEFAULT_CLOUDINARY_MAX_WIDTH = 1200
+
 /**
- * Menyisipkan transformasi `f_auto,q_auto` setelah `/image/upload/` pada URL Cloudinary
- * agar format & kualitas gambar otomatis dioptimasi oleh CDN Cloudinary.
+ * Menyisipkan transformasi `f_auto,q_auto,w_1200,c_limit` setelah `/image/upload/` pada URL Cloudinary
+ * agar format (AVIF/WebP), kualitas, dan lebar maksimal (1200px untuk Google Discover + LCP) otomatis dioptimasi CDN.
  */
-export function toOptimizedCloudinaryUrl(secureUrl: string): string {
+export function toOptimizedCloudinaryUrl(
+  secureUrl: string,
+  maxWidth: number = DEFAULT_CLOUDINARY_MAX_WIDTH
+): string {
   if (!secureUrl) return ''
   const marker = '/image/upload/'
   const idx = secureUrl.indexOf(marker)
   if (idx === -1) return secureUrl
 
+  const prefix = secureUrl.slice(0, idx + marker.length)
   const afterMarker = secureUrl.slice(idx + marker.length)
-  const firstSegment = afterMarker.split('/')[0] || ''
-  if (firstSegment.includes('f_auto') || firstSegment.includes('q_auto')) {
+  const segments = afterMarker.split('/')
+  const firstSegment = segments[0] || ''
+  const safeWidth =
+    Number.isFinite(maxWidth) && maxWidth > 0 ? Math.round(maxWidth) : DEFAULT_CLOUDINARY_MAX_WIDTH
+  const targetTransform = `f_auto,q_auto,w_${safeWidth},c_limit`
+
+  if (
+    (firstSegment.includes('f_auto') || firstSegment.includes('q_auto')) &&
+    /(^|,)w_\d+/.test(firstSegment)
+  ) {
     return secureUrl
   }
 
-  return `${secureUrl.slice(0, idx + marker.length)}f_auto,q_auto/${afterMarker}`
+  if (firstSegment === 'f_auto,q_auto' || firstSegment === 'q_auto,f_auto') {
+    return `${prefix}${targetTransform}/${segments.slice(1).join('/')}`
+  }
+
+  return `${prefix}${targetTransform}/${afterMarker}`
 }
 
 /**

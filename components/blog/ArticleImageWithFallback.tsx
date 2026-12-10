@@ -20,6 +20,49 @@ function normalizeImageUrl(url?: string | null): string | null {
   return trimmed
 }
 
+function buildCloudinaryResponsiveAttrs(
+  url: string | null,
+  variant: 'card' | 'detail' | 'sidebar' | 'thumbnail'
+): { srcSet?: string; sizes?: string } {
+  if (!url || !url.includes('res.cloudinary.com') || !url.includes('/image/upload/')) {
+    return {}
+  }
+
+  const marker = '/image/upload/'
+  const idx = url.indexOf(marker)
+  if (idx === -1) return {}
+
+  const prefix = url.slice(0, idx + marker.length)
+  const afterMarker = url.slice(idx + marker.length)
+  const segments = afterMarker.split('/')
+  const firstSegment = segments[0] || ''
+  const hasTransform =
+    firstSegment.includes('f_auto') ||
+    firstSegment.includes('q_auto') ||
+    /(^|,)w_\d+/.test(firstSegment)
+  const restPath = hasTransform ? segments.slice(1).join('/') : afterMarker
+
+  if (!restPath) return {}
+
+  if (variant === 'sidebar' || variant === 'thumbnail') {
+    return {
+      srcSet: `${prefix}f_auto,q_auto,w_160,c_limit/${restPath} 160w, ${prefix}f_auto,q_auto,w_320,c_limit/${restPath} 320w`,
+      sizes: '64px',
+    }
+  }
+
+  const srcSet = [480, 800, 1200]
+    .map((w) => `${prefix}f_auto,q_auto,w_${w},c_limit/${restPath} ${w}w`)
+    .join(', ')
+
+  const sizes =
+    variant === 'detail'
+      ? '(max-width: 768px) 100vw, (max-width: 1200px) 75vw, 800px'
+      : '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 400px'
+
+  return { srcSet, sizes }
+}
+
 export function ArticleImageWithFallback({
   src,
   alt,
@@ -44,6 +87,7 @@ export function ArticleImageWithFallback({
 
   const visual = getFallbackVisual(judul)
   const isImageValid = Boolean(currentSrc && currentSrc.trim() !== '' && !currentSrc.startsWith('fallback:') && !hasError)
+  const responsiveAttrs = isImageValid ? buildCloudinaryResponsiveAttrs(currentSrc, variant) : {}
 
   // 1. DETAIL HERO IMAGE
   if (variant === 'detail') {
@@ -53,6 +97,8 @@ export function ArticleImageWithFallback({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={currentSrc!}
+            srcSet={responsiveAttrs.srcSet}
+            sizes={responsiveAttrs.sizes}
             alt={alt}
             className="absolute inset-0 w-full h-full object-cover"
             loading={priority ? 'eager' : 'lazy'}
@@ -91,6 +137,8 @@ export function ArticleImageWithFallback({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={currentSrc!}
+            srcSet={responsiveAttrs.srcSet}
+            sizes={responsiveAttrs.sizes}
             alt={alt}
             className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             loading="lazy"
@@ -115,6 +163,8 @@ export function ArticleImageWithFallback({
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={currentSrc!}
+          srcSet={responsiveAttrs.srcSet}
+          sizes={responsiveAttrs.sizes}
           alt={alt}
           className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
           loading={priority ? 'eager' : 'lazy'}
