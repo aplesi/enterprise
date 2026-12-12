@@ -52,6 +52,5 @@ export default function robots(): MetadataRoute.Robots {
       },
     ],
     sitemap: 'https://aplesi.my.id/sitemap.xml',
-    host: 'https://aplesi.my.id',
   }
 }
