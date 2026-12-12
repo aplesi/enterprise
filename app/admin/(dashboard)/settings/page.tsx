@@ -458,16 +458,26 @@ export default function SettingsPage() {
     }
   }
 
-  async function connectGoogleSeoOAuth() {
+  async function connectGoogleSeoOAuth(service: 'seo' | 'google_ads' = 'seo') {
     setConnectingGoogleOAuth(true)
     setGoogleSeoTestResult(null)
     try {
+      const clientId =
+        service === 'google_ads'
+          ? values['GOOGLE_ADS_CLIENT_ID'] || values['GOOGLE_SEO_OAUTH_CLIENT_ID'] || ''
+          : values['GOOGLE_SEO_OAUTH_CLIENT_ID'] || ''
+      const clientSecret =
+        service === 'google_ads'
+          ? values['GOOGLE_ADS_CLIENT_SECRET'] || values['GOOGLE_SEO_OAUTH_CLIENT_SECRET'] || ''
+          : values['GOOGLE_SEO_OAUTH_CLIENT_SECRET'] || ''
+
       const res = await fetch('/api/settings/google-seo-oauth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          clientId: values['GOOGLE_SEO_OAUTH_CLIENT_ID'] || '',
-          clientSecret: values['GOOGLE_SEO_OAUTH_CLIENT_SECRET'] || '',
+          service,
+          clientId,
+          clientSecret,
         }),
       })
       const data = (await res.json()) as {
@@ -481,7 +491,7 @@ export default function SettingsPage() {
       window.location.href = data.data.authUrl
     } catch (err: unknown) {
       setGoogleSeoTestResult({
-        service: 'gsc',
+        service: service === 'google_ads' ? 'google_ads' : 'gsc',
         success: false,
         latencyMs: 0,
         message: err instanceof Error ? err.message : 'Gagal memulai otorisasi Google OAuth 2.0',
@@ -1825,21 +1835,36 @@ export default function SettingsPage() {
 
             {/* Tahap 2: Google Ads Keyword Planner */}
             <div className="admin-card-muted p-4 space-y-4">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-[var(--admin-text)]">
-                  Tahap 2 — Google Ads Keyword Planner (Opsional, Volume &amp; Kompetisi)
+                  Tahap 2 — Google Ads Keyword Planner (Volume &amp; Kompetisi)
                 </span>
-                {saved['GOOGLE_ADS_DEVELOPER_TOKEN'] && (
-                  <span className="inline-flex items-center gap-1 text-xs text-[var(--admin-accent-text)] font-semibold">
-                    <Check className="h-3.5 w-3.5" /> Tersimpan
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  {(saved['GOOGLE_ADS_REFRESH_TOKEN'] || saved['GOOGLE_ADS_CUSTOMER_ID']) && (
+                    <span className="inline-flex items-center gap-1 text-xs text-[var(--admin-accent-text)] font-semibold">
+                      <Check className="h-3.5 w-3.5" /> Tersimpan
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void connectGoogleSeoOAuth('google_ads')}
+                    disabled={connectingGoogleOAuth}
+                    className="admin-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                  >
+                    {connectingGoogleOAuth ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Globe className="h-3.5 w-3.5" />
+                    )}
+                    Hubungkan Google Ads (OAuth)
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1">
-                    Developer Token (Basic Access)
+                    Developer Token (Opsional — legacy)
                   </label>
                   <input
                     type={show['GOOGLE_ADS_DEVELOPER_TOKEN'] ? 'text' : 'password'}

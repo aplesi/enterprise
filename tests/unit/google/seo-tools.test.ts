@@ -292,10 +292,9 @@ describe('Google SEO Tools (GSC, GA4, Autocomplete & Google Ads Keyword Planner)
         expandPrefixes: false,
         includeGsc: false,
         configOverride: buildBaseConfig({
-          googleAdsDeveloperToken: 'dev-tok-123',
           googleAdsCustomerId: '1234567890',
-          googleAdsClientId: 'cid',
-          googleAdsClientSecret: 'csec',
+          oauthClientId: 'cid',
+          oauthClientSecret: 'csec',
           googleAdsRefreshToken: 'rtok',
         }),
       })
@@ -307,6 +306,9 @@ describe('Google SEO Tools (GSC, GA4, Autocomplete & Google Ads Keyword Planner)
       expect(result.ideas[0].avgMonthlySearches).toBe(8100)
       expect(result.ideas[0].competition).toBe('MEDIUM')
       expect(result.ideas[0].source).toBe('combined')
+      expect(
+        fetchMock.mock.calls.some(([u]) => String(u).includes('/v25/customers/1234567890:generateKeywordIdeas'))
+      ).toBe(true)
     })
   })
 

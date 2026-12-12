@@ -60,13 +60,16 @@ export async function getGoogleSeoConfig(
     'GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY'
   )
 
+  const oauthClientId = pick(overrides?.oauthClientId, kvValues[10], 'GOOGLE_SEO_OAUTH_CLIENT_ID')
+  const oauthClientSecret = pick(
+    overrides?.oauthClientSecret,
+    kvValues[11],
+    'GOOGLE_SEO_OAUTH_CLIENT_SECRET'
+  )
+
   return {
-    oauthClientId: pick(overrides?.oauthClientId, kvValues[10], 'GOOGLE_SEO_OAUTH_CLIENT_ID'),
-    oauthClientSecret: pick(
-      overrides?.oauthClientSecret,
-      kvValues[11],
-      'GOOGLE_SEO_OAUTH_CLIENT_SECRET'
-    ),
+    oauthClientId,
+    oauthClientSecret,
     oauthRefreshToken: pick(
       overrides?.oauthRefreshToken,
       kvValues[12],
@@ -95,12 +98,11 @@ export async function getGoogleSeoConfig(
       kvValues[6],
       'GOOGLE_ADS_LOGIN_CUSTOMER_ID'
     ).replace(/-/g, ''),
-    googleAdsClientId: pick(overrides?.googleAdsClientId, kvValues[7], 'GOOGLE_ADS_CLIENT_ID'),
-    googleAdsClientSecret: pick(
-      overrides?.googleAdsClientSecret,
-      kvValues[8],
-      'GOOGLE_ADS_CLIENT_SECRET'
-    ),
+    googleAdsClientId:
+      pick(overrides?.googleAdsClientId, kvValues[7], 'GOOGLE_ADS_CLIENT_ID') || oauthClientId,
+    googleAdsClientSecret:
+      pick(overrides?.googleAdsClientSecret, kvValues[8], 'GOOGLE_ADS_CLIENT_SECRET') ||
+      oauthClientSecret,
     googleAdsRefreshToken: pick(
       overrides?.googleAdsRefreshToken,
       kvValues[9],
@@ -122,9 +124,10 @@ export function isGoogleSeoAuthConfigured(config: GoogleSeoConfig): boolean {
 }
 
 export function isGoogleAdsConfigured(config: GoogleSeoConfig): boolean {
+  // Sejak Google men-sunset developer token pada Sep 2026, autentikasi memakai OAuth 2.0 + Cloud Project Access Level.
+  // Developer token bersifat opsional (backward compatibility).
   return Boolean(
-    config.googleAdsDeveloperToken &&
-      config.googleAdsCustomerId &&
+    config.googleAdsCustomerId &&
       config.googleAdsClientId &&
       config.googleAdsClientSecret &&
       config.googleAdsRefreshToken

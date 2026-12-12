@@ -20,7 +20,7 @@ import type {
 
 const AUTOCOMPLETE_TIMEOUT_MS = 8000
 const GOOGLE_ADS_TIMEOUT_MS = 18000
-const GOOGLE_ADS_API_VERSION = 'v19'
+const GOOGLE_ADS_API_VERSION = 'v25'
 const INDONESIA_GEO_TARGET = 'geoTargetConstants/2360'
 const INDONESIAN_LANGUAGE_CONSTANT = 'languageConstants/1025'
 
@@ -96,8 +96,10 @@ export async function fetchGoogleAdsKeywordIdeas(
 
   const headers: Record<string, string> = {
     Authorization: `Bearer ${accessToken}`,
-    'developer-token': config.googleAdsDeveloperToken,
     'Content-Type': 'application/json',
+  }
+  if (config.googleAdsDeveloperToken) {
+    headers['developer-token'] = config.googleAdsDeveloperToken
   }
   if (config.googleAdsLoginCustomerId) {
     headers['login-customer-id'] = config.googleAdsLoginCustomerId
