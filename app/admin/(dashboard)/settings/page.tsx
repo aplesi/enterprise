@@ -1,7 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import Link from 'next/link'
+import { useState, useEffect } from 'react'
 import {
   Cloud,
   Mail,
@@ -15,14 +14,8 @@ import {
   Eye,
   EyeOff,
   ExternalLink,
-  RefreshCw,
   CheckCircle2,
-  Clock,
   Key,
-  Zap,
-  Cpu,
-  Plus,
-  Trash2,
   AlertTriangle,
   Sparkles,
   Image as ImageIcon,
@@ -30,15 +23,11 @@ import {
   Copy,
   ShieldCheck,
   Globe,
+  Zap,
 } from 'lucide-react'
-import type { AiImageTestResult, GoogleSeoTestResult } from '@/types'
+import type { GoogleSeoTestResult } from '@/types'
 
-const IMAGE_MODEL_PRESETS = [
-  'ag/gemini-3.1-flash-image-16x9',
-  'ag/gemini-3.1-flash-image',
-]
-
-type SettingsTab = 'ai' | 'media' | 'muse' | 'system'
+type SettingsTab = 'muse' | 'media' | 'system'
 
 interface SettingField {
   key: string
@@ -49,30 +38,6 @@ interface SettingField {
   keterangan: string
   link?: string
   linkLabel?: string
-}
-
-interface GroqKeyInfo {
-  label: string
-  keySuffix: string
-  isAvailable: boolean
-  successCount: number
-  failCount: number
-  rateLimitedAt: number | null
-  retryAfterSec: number
-  readyAt: number | null
-}
-
-interface GroqStatus {
-  totalKeys: number
-  available: number
-  rateLimited: number
-  keys: GroqKeyInfo[]
-}
-
-interface GroqKeyEntry {
-  label: string
-  keySuffix: string
-  isSet: boolean
 }
 
 const SYSTEM_SETTINGS: { grup: string; icon: typeof Cloud; deskripsi?: string; fields: SettingField[] }[] = [
@@ -186,37 +151,20 @@ const SYSTEM_SETTINGS: { grup: string; icon: typeof Cloud; deskripsi?: string; f
   },
 ]
 
-const TABS: { id: SettingsTab; label: string; icon: typeof Cpu }[] = [
-  { id: 'ai', label: 'AI & Teks (Groq)', icon: Cpu },
-  { id: 'media', label: 'Media (Cloudinary & Router)', icon: ImageIcon },
-  { id: 'muse', label: 'Agen Muse.ai', icon: Bot },
+const TABS: { id: SettingsTab; label: string; icon: typeof Cloud }[] = [
+  { id: 'muse', label: 'Agen Muse.ai & Google SEO', icon: Bot },
+  { id: 'media', label: 'Media (Cloudinary)', icon: ImageIcon },
   { id: 'system', label: 'Cloudflare & Sistem', icon: Cloud },
 ]
 
 export default function SettingsPage() {
-  const [activeTab, setActiveTab] = useState<SettingsTab>('ai')
+  const [activeTab, setActiveTab] = useState<SettingsTab>('muse')
   const [values, setValues] = useState<Record<string, string>>({})
   const [show, setShow] = useState<Record<string, boolean>>({})
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState<Record<string, boolean>>({})
   const [error, setError] = useState('')
   const [globalSavedMsg, setGlobalSavedMsg] = useState('')
-
-  // Groq status
-  const [groqStatus, setGroqStatus] = useState<GroqStatus | null>(null)
-  const [groqLoading, setGroqLoading] = useState(true)
-
-  // Dynamic Groq key management
-  const [groqKeys, setGroqKeys] = useState<GroqKeyEntry[]>([])
-  const [newKeyValue, setNewKeyValue] = useState('')
-  const [addingKey, setAddingKey] = useState(false)
-  const [deletingKey, setDeletingKey] = useState<string | null>(null)
-  const [keyActionMsg, setKeyActionMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
-
-  // AI Image Router state
-  const [testingImage, setTestingImage] = useState(false)
-  const [imageTestResult, setImageTestResult] = useState<AiImageTestResult | null>(null)
-  const [isCustomModel, setIsCustomModel] = useState(false)
 
   // Cloudinary state
   const [testingCloudinary, setTestingCloudinary] = useState(false)
@@ -235,90 +183,11 @@ export default function SettingsPage() {
       .then((r) => r.json())
       .then((data: { success?: boolean; data?: Record<string, string> }) => {
         if (data.success) {
-          const loaded = data.data || {}
-          setValues(loaded)
-          if (loaded.IMAGE_ROUTER_MODEL && !IMAGE_MODEL_PRESETS.includes(loaded.IMAGE_ROUTER_MODEL)) {
-            setIsCustomModel(true)
-          }
+          setValues(data.data || {})
         }
       })
       .catch(() => {})
   }, [])
-
-  const fetchGroqStatus = useCallback(() => {
-    setGroqLoading(true)
-    fetch('/api/groq/status')
-      .then((r) => r.json())
-      .then((data: { success?: boolean; data?: GroqStatus }) => {
-        if (data.success && data.data) setGroqStatus(data.data)
-      })
-      .catch(() => {})
-      .finally(() => setGroqLoading(false))
-  }, [])
-
-  const fetchGroqKeys = useCallback(() => {
-    fetch('/api/groq/keys')
-      .then((r) => r.json())
-      .then((data: { success?: boolean; data?: { keys?: GroqKeyEntry[] } }) => {
-        if (data.success) setGroqKeys(data.data?.keys || [])
-      })
-      .catch(() => {})
-  }, [])
-
-  useEffect(() => {
-    fetchGroqStatus()
-    fetchGroqKeys()
-    const interval = setInterval(fetchGroqStatus, 30000)
-    return () => clearInterval(interval)
-  }, [fetchGroqStatus, fetchGroqKeys])
-
-  async function tambahGroqKey() {
-    if (!newKeyValue.trim() || newKeyValue.trim().length < 10) {
-      setKeyActionMsg({ type: 'error', text: 'API key tidak valid (minimal 10 karakter)' })
-      return
-    }
-    setAddingKey(true)
-    setKeyActionMsg(null)
-    try {
-      const res = await fetch('/api/groq/keys', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ apiKey: newKeyValue.trim() }),
-      })
-      const data = (await res.json()) as { success?: boolean; message?: string; error?: string }
-      if (!data.success) throw new Error(data.error || 'Gagal menambahkan key')
-      setKeyActionMsg({ type: 'success', text: data.message || 'API key berhasil ditambahkan' })
-      setNewKeyValue('')
-      fetchGroqKeys()
-      fetchGroqStatus()
-    } catch (err: unknown) {
-      setKeyActionMsg({ type: 'error', text: err instanceof Error ? err.message : 'Gagal menambahkan key' })
-    } finally {
-      setAddingKey(false)
-    }
-  }
-
-  async function hapusGroqKey(label: string) {
-    if (!confirm(`Yakin ingin menghapus ${label}? Key ini tidak akan bisa dipakai lagi untuk generate.`)) return
-    setDeletingKey(label)
-    setKeyActionMsg(null)
-    try {
-      const res = await fetch('/api/groq/keys', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ label }),
-      })
-      const data = (await res.json()) as { success?: boolean; message?: string; error?: string }
-      if (!data.success) throw new Error(data.error || 'Gagal menghapus key')
-      setKeyActionMsg({ type: 'success', text: data.message || 'API key berhasil dihapus' })
-      fetchGroqKeys()
-      fetchGroqStatus()
-    } catch (err: unknown) {
-      setKeyActionMsg({ type: 'error', text: err instanceof Error ? err.message : 'Gagal menghapus key' })
-    } finally {
-      setDeletingKey(null)
-    }
-  }
 
   async function simpanSemua() {
     setSaving(true)
@@ -343,32 +212,6 @@ export default function SettingsPage() {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan')
     } finally {
       setSaving(false)
-    }
-  }
-
-  async function testImageGeneration() {
-    setTestingImage(true)
-    setImageTestResult(null)
-    try {
-      const res = await fetch('/api/settings/test-image', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          baseUrl: values['IMAGE_ROUTER_URL'] || '',
-          apiKey: values['IMAGE_ROUTER_KEY'] || '',
-          model: values['IMAGE_ROUTER_MODEL'] || 'ag/gemini-3.1-flash-image-16x9',
-          enabled: values['IMAGE_ROUTER_ENABLED'] === 'true',
-        }),
-      })
-      const data = (await res.json()) as AiImageTestResult
-      setImageTestResult(data)
-    } catch (err: unknown) {
-      setImageTestResult({
-        success: false,
-        message: err instanceof Error ? err.message : 'Koneksi gagal atau jaringan terputus',
-      })
-    } finally {
-      setTestingImage(false)
     }
   }
 
@@ -497,46 +340,6 @@ export default function SettingsPage() {
         message: err instanceof Error ? err.message : 'Gagal memulai otorisasi Google OAuth 2.0',
       })
       setConnectingGoogleOAuth(false)
-    }
-  }
-
-  async function simpanImageRouter() {
-    setSaving(true)
-    setError('')
-    try {
-      const res = await fetch('/api/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          IMAGE_ROUTER_ENABLED: values['IMAGE_ROUTER_ENABLED'] || 'false',
-          IMAGE_ROUTER_URL: values['IMAGE_ROUTER_URL'] || '',
-          IMAGE_ROUTER_KEY: values['IMAGE_ROUTER_KEY'] || '',
-          IMAGE_ROUTER_MODEL: values['IMAGE_ROUTER_MODEL'] || 'ag/gemini-3.1-flash-image-16x9',
-        }),
-      })
-      const data = (await res.json()) as { success?: boolean; error?: string }
-      if (!data.success) throw new Error(data.error || 'Gagal menyimpan pengaturan router')
-      setSaved((prev) => ({
-        ...prev,
-        IMAGE_ROUTER_ENABLED: true,
-        IMAGE_ROUTER_URL: true,
-        IMAGE_ROUTER_KEY: true,
-        IMAGE_ROUTER_MODEL: true,
-      }))
-      setTimeout(() => {
-        setSaved((prev) => {
-          const copy = { ...prev }
-          delete copy.IMAGE_ROUTER_ENABLED
-          delete copy.IMAGE_ROUTER_URL
-          delete copy.IMAGE_ROUTER_KEY
-          delete copy.IMAGE_ROUTER_MODEL
-          return copy
-        })
-      }, 3000)
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan router')
-    } finally {
-      setSaving(false)
     }
   }
 
@@ -680,14 +483,6 @@ export default function SettingsPage() {
     }
   }
 
-  function formatTimeRemaining(readyAt: number): string {
-    const diff = readyAt - Date.now()
-    if (diff <= 0) return 'Siap digunakan'
-    const minutes = Math.floor(diff / 60000)
-    const seconds = Math.floor((diff % 60000) / 1000)
-    return `${minutes}m ${seconds}s lagi`
-  }
-
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-16">
       {/* Header */}
@@ -758,236 +553,7 @@ export default function SettingsPage() {
         })}
       </div>
 
-      {/* ==================== TAB 1: AI & TEKS (GROQ) ==================== */}
-      {activeTab === 'ai' && (
-        <div className="admin-card p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-bold text-[var(--admin-text)] flex items-center gap-2">
-                <Cpu className="h-5 w-5 text-[var(--admin-accent-text)]" />
-                Groq AI — API Keys &amp; Kuota
-              </h2>
-              <p className="text-xs text-[var(--admin-text-secondary)] mt-1">
-                Dapatkan API key gratis (14.400 request/hari) di{' '}
-                <a
-                  href="https://console.groq.com/keys"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[var(--admin-accent-text)] font-semibold hover:underline inline-flex items-center gap-1"
-                >
-                  console.groq.com/keys <ExternalLink className="h-3 w-3" />
-                </a>
-                . Mendukung rotasi otomatis hingga 10 key.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={fetchGroqStatus}
-              disabled={groqLoading}
-              className="admin-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold disabled:opacity-50 self-start sm:self-auto"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${groqLoading ? 'animate-spin' : ''}`} />
-              Refresh Status
-            </button>
-          </div>
-
-          {groqStatus && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="admin-card-muted p-4 flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-[var(--admin-info-soft)] text-[var(--admin-info-text)] flex items-center justify-center">
-                  <Key className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-[11px] font-medium text-[var(--admin-text-muted)]">Total Key</p>
-                  <p className="text-lg font-bold text-[var(--admin-text)]">{groqStatus.totalKeys}</p>
-                </div>
-              </div>
-              <div className="admin-card-muted p-4 flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)] flex items-center justify-center">
-                  <CheckCircle2 className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-[11px] font-medium text-[var(--admin-text-muted)]">Tersedia</p>
-                  <p className="text-lg font-bold text-[var(--admin-accent-text)]">{groqStatus.available}</p>
-                </div>
-              </div>
-              <div className="admin-card-muted p-4 flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-[var(--admin-danger-soft)] text-[var(--admin-danger)] flex items-center justify-center">
-                  <XCircle className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-[11px] font-medium text-[var(--admin-text-muted)]">Rate Limited</p>
-                  <p className="text-lg font-bold text-[var(--admin-danger)]">{groqStatus.rateLimited}</p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {groqStatus && (
-            <div className="admin-card-muted p-4 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[var(--admin-text)] flex items-center gap-1.5">
-                  <Zap className="h-3.5 w-3.5 text-[var(--admin-accent-text)]" />
-                  Kapasitas Pool Key
-                </span>
-                <span className="text-[var(--admin-text-muted)]">
-                  {groqStatus.available} dari {groqStatus.totalKeys} key aktif (
-                  {Math.round((groqStatus.available / Math.max(groqStatus.totalKeys, 1)) * 100)}%)
-                </span>
-              </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--admin-border)]">
-                <div
-                  className="h-full rounded-full bg-[var(--admin-accent)] transition-all duration-300"
-                  style={{ width: `${(groqStatus.available / Math.max(groqStatus.totalKeys, 1)) * 100}%` }}
-                />
-              </div>
-            </div>
-          )}
-
-          {groqStatus && groqStatus.keys.length > 0 && (
-            <div className="rounded-lg border border-[var(--admin-border)] overflow-x-auto">
-              <table className="admin-table w-full text-xs">
-                <thead>
-                  <tr>
-                    <th className="px-4 py-2.5 text-left font-semibold text-[var(--admin-text-secondary)]">Key</th>
-                    <th className="px-4 py-2.5 text-left font-semibold text-[var(--admin-text-secondary)]">Status</th>
-                    <th className="px-4 py-2.5 text-right font-semibold text-[var(--admin-text-secondary)]">Sukses</th>
-                    <th className="px-4 py-2.5 text-right font-semibold text-[var(--admin-text-secondary)]">Gagal</th>
-                    <th className="px-4 py-2.5 text-left font-semibold text-[var(--admin-text-secondary)]">Pulih Dalam</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {groqStatus.keys.map((keyInfo, i) => (
-                    <tr key={i}>
-                      <td className="px-4 py-2.5">
-                        <span className="font-semibold text-[var(--admin-text)]">{keyInfo.label}</span>
-                        <span className="text-[var(--admin-text-muted)] ml-1.5 font-mono">(...{keyInfo.keySuffix})</span>
-                      </td>
-                      <td className="px-4 py-2.5">
-                        {keyInfo.isAvailable ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--admin-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--admin-accent-text)]">
-                            Aktif
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--admin-danger-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--admin-danger)]">
-                            Limited
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-mono text-[var(--admin-accent-text)]">{keyInfo.successCount}</td>
-                      <td className="px-4 py-2.5 text-right font-mono text-[var(--admin-danger)]">{keyInfo.failCount}</td>
-                      <td className="px-4 py-2.5">
-                        {keyInfo.readyAt ? (
-                          <span className="inline-flex items-center gap-1 text-[var(--admin-warning-text)]">
-                            <Clock className="h-3 w-3" />
-                            {formatTimeRemaining(keyInfo.readyAt)}
-                          </span>
-                        ) : (
-                          <span className="text-[var(--admin-text-muted)]">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {/* Kelola Key */}
-          <div className="space-y-4 pt-4 border-t border-[var(--admin-border)]">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--admin-text-secondary)]">
-              Kelola API Key ({groqKeys.length} terdaftar)
-            </h3>
-
-            {keyActionMsg && (
-              <div
-                className={`flex items-start gap-2.5 rounded-lg p-3 text-xs border ${
-                  keyActionMsg.type === 'success'
-                    ? 'border-[var(--admin-accent)] bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)]'
-                    : 'border-[var(--admin-danger)] bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]'
-                }`}
-              >
-                {keyActionMsg.type === 'success' ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
-                ) : (
-                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                )}
-                <span>{keyActionMsg.text}</span>
-              </div>
-            )}
-
-            {groqKeys.length > 0 && (
-              <div className="space-y-2">
-                {groqKeys.map((gk) => (
-                  <div
-                    key={gk.label}
-                    className="admin-card-muted flex items-center justify-between px-4 py-3"
-                  >
-                    <div className="flex items-center gap-3">
-                      <Key className="h-4 w-4 text-[var(--admin-accent-text)]" />
-                      <div>
-                        <p className="text-sm font-semibold text-[var(--admin-text)]">{gk.label}</p>
-                        <p className="text-xs text-[var(--admin-text-muted)] font-mono">...{gk.keySuffix}</p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => hapusGroqKey(gk.label)}
-                      disabled={deletingKey === gk.label}
-                      className="admin-btn-danger inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
-                    >
-                      {deletingKey === gk.label ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Trash2 className="h-3.5 w-3.5" />
-                      )}
-                      Hapus
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="rounded-lg border border-dashed border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] p-4 space-y-3">
-              <label className="block text-xs font-semibold text-[var(--admin-text-secondary)]">
-                Tambah API Key Baru
-              </label>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <div className="relative flex-1">
-                  <input
-                    type={show['new_groq_key'] ? 'text' : 'password'}
-                    value={newKeyValue}
-                    onChange={(e) => setNewKeyValue(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') tambahGroqKey()
-                    }}
-                    placeholder="gsk_xxxxxxxxxxxxxxxxxxxx"
-                    className="admin-input w-full pr-10 text-sm"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShow((prev) => ({ ...prev, new_groq_key: !prev['new_groq_key'] }))}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
-                  >
-                    {show['new_groq_key'] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={tambahGroqKey}
-                  disabled={addingKey || !newKeyValue.trim()}
-                  className="admin-btn-primary inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm disabled:opacity-50 shrink-0"
-                >
-                  {addingKey ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                  Tambah
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ==================== TAB 2: MEDIA (CLOUDINARY & IMAGE ROUTER) ==================== */}
+      {/* ==================== TAB MEDIA (CLOUDINARY) ==================== */}
       {activeTab === 'media' && (
         <div className="space-y-6">
           {/* Cloudinary Media Storage */}
@@ -1155,189 +721,6 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          {/* AI Image Generator & Router */}
-          <div className="admin-card p-6 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-base font-bold text-[var(--admin-text)] flex items-center gap-2">
-                  <Sparkles className="h-5 w-5 text-[var(--admin-accent-text)]" />
-                  AI Image Generator &amp; Router
-                </h2>
-                <p className="text-xs text-[var(--admin-text-secondary)] mt-1">
-                  Atur AI Image Router (Google Gemini 3.1 Flash Image). Jika gagal atau nonaktif, gambar dapat digenerate langsung oleh agen Muse.ai atau diunggah manual ke Cloudinary.
-                </p>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={values['IMAGE_ROUTER_ENABLED'] === 'true'}
-                  onClick={() => {
-                    const nextVal = values['IMAGE_ROUTER_ENABLED'] === 'true' ? 'false' : 'true'
-                    setValues((prev) => ({ ...prev, IMAGE_ROUTER_ENABLED: nextVal }))
-                  }}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    values['IMAGE_ROUTER_ENABLED'] === 'true'
-                      ? 'bg-[var(--admin-accent)]'
-                      : 'bg-[var(--admin-border-strong)]'
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                      values['IMAGE_ROUTER_ENABLED'] === 'true' ? 'translate-x-6' : 'translate-x-1'
-                    }`}
-                  />
-                </button>
-                <span className="text-xs font-semibold text-[var(--admin-text)]">
-                  {values['IMAGE_ROUTER_ENABLED'] === 'true' ? 'AI Image Router (Gemini)' : 'Nonaktif (Muse.ai / Manual)'}
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1.5">
-                  Image Router Base URL
-                </label>
-                <input
-                  type="text"
-                  value={values['IMAGE_ROUTER_URL'] || ''}
-                  onChange={(e) => setValues((prev) => ({ ...prev, IMAGE_ROUTER_URL: e.target.value }))}
-                  placeholder="https://ai.aplesi.my.id/v1"
-                  className="admin-input w-full text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[var(--admin-text-secondary)] mb-1.5">
-                  Image Router API Key
-                </label>
-                <div className="relative">
-                  <input
-                    type={show['IMAGE_ROUTER_KEY'] ? 'text' : 'password'}
-                    value={values['IMAGE_ROUTER_KEY'] || ''}
-                    onChange={(e) => setValues((prev) => ({ ...prev, IMAGE_ROUTER_KEY: e.target.value }))}
-                    placeholder="Bearer token / API Key router"
-                    className="admin-input w-full pr-10 text-sm"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShow((prev) => ({ ...prev, IMAGE_ROUTER_KEY: !prev['IMAGE_ROUTER_KEY'] }))}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
-                  >
-                    {show['IMAGE_ROUTER_KEY'] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-[var(--admin-text-secondary)]">
-                Pilihan Model Gambar
-              </label>
-              <select
-                value={
-                  isCustomModel
-                    ? 'custom'
-                    : values['IMAGE_ROUTER_MODEL'] || 'ag/gemini-3.1-flash-image-16x9'
-                }
-                onChange={(e) => {
-                  const val = e.target.value
-                  if (val === 'custom') {
-                    setIsCustomModel(true)
-                    if (IMAGE_MODEL_PRESETS.includes(values['IMAGE_ROUTER_MODEL'] || '')) {
-                      setValues((prev) => ({ ...prev, IMAGE_ROUTER_MODEL: '' }))
-                    }
-                  } else {
-                    setIsCustomModel(false)
-                    setValues((prev) => ({ ...prev, IMAGE_ROUTER_MODEL: val }))
-                  }
-                }}
-                className="admin-input w-full text-sm"
-              >
-                <option value="ag/gemini-3.1-flash-image-16x9">Google Gemini 3.1 Flash Image 16:9 (Rekomendasi)</option>
-                <option value="ag/gemini-3.1-flash-image">Google Gemini 3.1 Flash Image (Kotak 1:1)</option>
-                <option value="custom">Model Kustom Lainnya...</option>
-              </select>
-
-              {isCustomModel && (
-                <input
-                  type="text"
-                  value={values['IMAGE_ROUTER_MODEL'] || ''}
-                  onChange={(e) => setValues((prev) => ({ ...prev, IMAGE_ROUTER_MODEL: e.target.value }))}
-                  placeholder="Masukkan nama model kustom..."
-                  className="admin-input w-full text-sm"
-                />
-              )}
-            </div>
-
-            <div className="pt-4 border-t border-[var(--admin-border)] space-y-3">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={testImageGeneration}
-                  disabled={testingImage}
-                  className="admin-btn-secondary inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold disabled:opacity-50"
-                >
-                  {testingImage ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Menguji...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-4 w-4 text-[var(--admin-accent-text)]" />
-                      Uji Generate Gambar
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={simpanImageRouter}
-                  disabled={saving}
-                  className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
-                >
-                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  Simpan Pengaturan Router
-                </button>
-                <Link
-                  href="/admin/ai-accounts"
-                  className="admin-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
-                >
-                  <Key className="h-3.5 w-3.5 text-[var(--admin-accent-text)]" />
-                  Kelola Akun Google AI
-                </Link>
-              </div>
-
-              {imageTestResult && (
-                <div
-                  className={`rounded-lg border p-4 text-xs space-y-2 ${
-                    imageTestResult.success
-                      ? 'border-[var(--admin-accent)] bg-[var(--admin-accent-soft)] text-[var(--admin-accent-text)]'
-                      : 'border-[var(--admin-danger)] bg-[var(--admin-danger-soft)] text-[var(--admin-danger)]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold">
-                      {imageTestResult.success ? 'Koneksi Berhasil!' : 'Koneksi Gagal'}
-                    </span>
-                    {imageTestResult.latencyMs !== undefined && (
-                      <span className="font-mono text-[11px]">{imageTestResult.latencyMs} ms</span>
-                    )}
-                  </div>
-                  <p>{imageTestResult.message}</p>
-                  {imageTestResult.previewUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={imageTestResult.previewUrl}
-                      alt="Preview hasil generate"
-                      className="h-36 w-36 object-cover rounded-lg border border-[var(--admin-border)] mt-2"
-                    />
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
         </div>
       )}
 

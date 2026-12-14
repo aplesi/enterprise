@@ -23,7 +23,6 @@ import {
   Send,
   Archive,
 } from 'lucide-react'
-import { AdminImageGenerator } from '@/components/admin/AdminImageGenerator'
 
 interface ArtikelItem {
   slug: string
@@ -402,7 +401,6 @@ export default function AdminArtikelPage() {
                               )}
                               <span>{isPublished ? 'Jadikan Draft' : 'Publish'}</span>
                             </button>
-                            <AdminImageGenerator slug={artikel.slug} onSuccess={fetchData} />
                             <Link
                               href={`/admin/artikel/${artikel.slug}`}
                               className="p-2 rounded-lg text-[var(--admin-text-secondary)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)] transition-colors"

@@ -13,14 +13,10 @@ import {
   Home,
   FileText,
   PenSquare,
-  Sparkles,
   Folder,
-  Calendar,
-  ClipboardList,
   Megaphone,
   DollarSign,
   BarChart3,
-  KeyRound,
   Users,
   Settings,
   ExternalLink,
@@ -55,10 +51,7 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Semua Artikel', href: '/admin/artikel', icon: FileText },
       { label: 'Tulis Artikel', href: '/admin/artikel/baru', icon: PenSquare },
-      { label: 'Generate AI', href: '/admin/generate', icon: Sparkles },
       { label: 'Kategori', href: '/admin/kategori', icon: Folder },
-      { label: 'Jadwal', href: '/admin/jadwal', icon: Calendar },
-      { label: 'Riwayat', href: '/admin/riwayat', icon: ClipboardList },
     ],
   },
   {
@@ -72,7 +65,6 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
     title: 'Sistem',
     items: [
       { label: 'Analytics', href: '/admin/analytics', icon: BarChart3 },
-      { label: 'Akun AI Router', href: '/admin/ai-accounts', icon: KeyRound },
       { label: 'Pengguna', href: '/admin/pengguna', icon: Users },
       { label: 'Pengaturan', href: '/admin/settings', icon: Settings },
     ],

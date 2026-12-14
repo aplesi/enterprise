@@ -197,11 +197,10 @@ describe('Technical SEO Indexing & Crawlability Fixes', () => {
     })
   })
 
-  describe('5. Scripts URL standardization and deprecated ping removal', () => {
-    it('scripts/auto-post.ts menggunakan apex domain aplesi.my.id dan bebas ping sitemap usang', () => {
-      const content = fs.readFileSync(path.join(process.cwd(), 'scripts/auto-post.ts'), 'utf-8')
-      expect(content).not.toContain('https://www.aplesi.my.id')
-      expect(content).not.toContain('google.com/ping?sitemap')
+  describe('5. Legacy auto-post and news scripts removal', () => {
+    it('script legacy auto-post internal (scripts/auto-post.ts) telah dihapus', () => {
+      const autoPostPath = path.join(process.cwd(), 'scripts/auto-post.ts')
+      expect(fs.existsSync(autoPostPath)).toBe(false)
     })
 
     it('script legacy berita GitHub (scripts/generate-berita-artikel.mjs) telah dihapus', () => {

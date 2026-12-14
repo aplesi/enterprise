@@ -1,6 +1,5 @@
 import { marked, Token, TokensList } from 'marked'
-import { sanitizeLatexMath } from './ai/skills/article-writer-skill'
-import { stripBodyH1 } from '@/lib/utils'
+import { sanitizeLatexMath, stripBodyH1 } from '@/lib/utils'
 
 export { stripBodyH1 }
 

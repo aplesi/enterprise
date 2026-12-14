@@ -14,7 +14,6 @@ import { PATCH as draftPatch, OPTIONS as draftPatchOptions } from '@/app/api/age
 import { POST as draftsPost } from '@/app/api/agent/v1/drafts/route'
 import { POST as mediaUploadPost } from '@/app/api/agent/v1/media/upload/route'
 import { POST as webhookPost } from '@/app/api/webhooks/route'
-import * as imageModule from '@/lib/ai/cloudflare-image'
 import {
   ALLOWED_AGENT_SCOPES,
   buildAgentResponseHeaders,
@@ -459,7 +458,7 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
       expect(quotaRes.status).toBe(429)
     })
 
-    it('menolak generate_draft_image untuk artikel published (403) dan mengizinkan untuk draft (Cloudinary)', async () => {
+    it('menolak generate_draft_image untuk artikel published (403) dan mengembalikan instruksi fallback muse_generate_image untuk draft (502)', async () => {
       const publishedArticle: Artikel = {
         slug: 'artikel-sudah-terbit',
         judul: 'Artikel Sudah Terbit',
@@ -493,15 +492,8 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
         status: 'draft',
       }
       vi.spyOn(artikelDb, 'getArtikelBySlug').mockResolvedValueOnce(draftArticle)
-      const genImgSpy = vi
-        .spyOn(imageModule, 'generateGambarDenganFallback')
-        .mockResolvedValue({
-          url: 'https://res.cloudinary.com/aplesi/image/upload/f_auto,q_auto/aplesi/artikel/draft-pakan-lele.webp',
-          source: 'ai',
-        })
-      const updateSpy = vi.spyOn(artikelDb, 'updateArtikel').mockResolvedValue(true)
 
-      const okReq = new NextRequest(
+      const fallbackReq = new NextRequest(
         'https://aplesi.my.id/api/agent/v1/drafts/draft-pakan-lele/image',
         {
           method: 'POST',
@@ -512,22 +504,19 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
           body: JSON.stringify({ prompt: 'Kolam bioflok lele modern di Indonesia' }),
         }
       )
-      const okRes = await draftImagePost(okReq, {
+      const fallbackRes = await draftImagePost(fallbackReq, {
         params: Promise.resolve({ slug: 'draft-pakan-lele' }),
       })
-      const okJson = (await okRes.json()) as {
+      const fallbackJson = (await fallbackRes.json()) as {
         success: boolean
-        data?: { gambarUrl: string; status: string }
+        error?: string
+        details?: { fallbackAction?: string; mcpTool?: string }
       }
 
-      expect(okRes.status).toBe(200)
-      expect(okJson.success).toBe(true)
-      expect(okJson.data?.status).toBe('draft')
-      expect(okJson.data?.gambarUrl).toContain('res.cloudinary.com')
-      expect(genImgSpy).toHaveBeenCalledTimes(1)
-      expect(updateSpy).toHaveBeenCalledWith('draft-pakan-lele', {
-        gambar: expect.stringContaining('res.cloudinary.com'),
-      })
+      expect(fallbackRes.status).toBe(502)
+      expect(fallbackJson.success).toBe(false)
+      expect(fallbackJson.details?.fallbackAction).toBe('muse_generate_image')
+      expect(fallbackJson.details?.mcpTool).toBe('upload_draft_image')
     })
   })
 

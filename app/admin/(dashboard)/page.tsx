@@ -6,12 +6,9 @@ import {
   FileText,
   FileEdit,
   Folder,
-  Sparkles,
-  Calendar,
   BarChart3,
   DollarSign,
   Users,
-  KeyRound,
   PenSquare,
   Settings,
   CheckCircle2,
@@ -97,25 +94,23 @@ export default function AdminDashboard() {
       deskripsi: 'Buat artikel langsung ke Cloudflare D1 & upload foto Cloudinary.',
     },
     {
-      href: '/admin/generate',
-      icon: Sparkles,
-      judul: 'Generate Artikel AI',
-      deskripsi: 'Susun draf artikel terstruktur dengan Groq AI & gambar Cloudinary.',
+      href: '/admin/artikel',
+      icon: FileText,
+      judul: 'Kelola & Publish Artikel',
+      deskripsi: 'Tinjau draf dari agen Muse.ai, edit konten, dan publikasikan.',
     },
     {
       href: '/admin/settings',
       icon: Settings,
       judul: 'Pengaturan & Integrasi',
-      deskripsi: 'Kelola Groq, Cloudinary, Agen Muse.ai, dan toggle Auto-Publish.',
+      deskripsi: 'Kelola Cloudinary, Agen Muse.ai, Google SEO, dan toggle Auto-Publish.',
     },
   ]
 
   const menuLainnya = [
-    { href: '/admin/jadwal', icon: Calendar, judul: 'Jadwal Auto-Post', deskripsi: 'Antrian topik otomatis ke Draft D1' },
     { href: '/admin/kategori', icon: Folder, judul: 'Kategori & Tag', deskripsi: 'Kelola taksonomi & tag artikel' },
     { href: '/admin/analytics', icon: BarChart3, judul: 'Analytics', deskripsi: 'Pantau performa & distribusi konten' },
     { href: '/admin/afiliasi', icon: DollarSign, judul: 'Afiliasi', deskripsi: 'Kelola link afiliasi & klik' },
-    { href: '/admin/ai-accounts', icon: KeyRound, judul: 'Akun AI Router', deskripsi: 'OAuth & kuota router gambar' },
     { href: '/admin/pengguna', icon: Users, judul: 'Pengguna', deskripsi: 'Manajemen peran & akses admin' },
   ]
 
@@ -130,10 +125,6 @@ export default function AdminDashboard() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <Link href="/admin/generate" className="admin-btn-secondary inline-flex items-center gap-2 px-3.5 py-2 text-sm">
-            <Sparkles className="h-4 w-4" />
-            Generate AI
-          </Link>
           <Link href="/admin/artikel/baru" className="admin-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm">
             <PenSquare className="h-4 w-4" />
             Tulis Artikel

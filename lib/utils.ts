@@ -141,3 +141,56 @@ export async function mapSettledWithConcurrency<T, R>(
     }
   })
 }
+
+/**
+ * Memotong teks secara deterministik pada batas kata terdekat tanpa memotong kata di tengah,
+ * sekaligus membersihkan tanda baca menggantung seperti `,`, `:`, `-`, `;` di akhir potongan.
+ */
+export function truncateAtWordBoundary(text: string, maxLength: number): string {
+  const normalized = (text || '').replace(/\s+/g, ' ').trim()
+  if (!normalized || maxLength <= 0) return ''
+  if (normalized.length <= maxLength) return normalized
+
+  const window = normalized.slice(0, maxLength + 1)
+  const lastSpace = window.lastIndexOf(' ')
+  const sliced = lastSpace > 0 ? window.slice(0, lastSpace) : normalized.slice(0, maxLength)
+
+  return sliced.replace(/[\s,:;\-–—]+$/, '').trim()
+}
+
+/**
+ * Membersihkan sintaks LaTeX mentah (\text, \frac, \times, \[, \], $$)
+ * menjadi teks biasa yang rapi dan mudah dibaca di Markdown/HTML.
+ */
+export function sanitizeLatexMath(content: string): string {
+  if (!content) return ''
+  let s = content
+
+  s = s.replace(/_\{([^}]+)\}/g, '_$1')
+  while (/\\+text\{/i.test(s)) {
+    s = s.replace(/\\+text\{([^{}]+)\}/g, '$1')
+  }
+  while (/\\+frac\{/i.test(s)) {
+    s = s.replace(/\\+frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1 ÷ $2)')
+  }
+  s = s.replace(/\\+times/g, '×')
+  s = s.replace(/\\+cdot/g, '·')
+  s = s.replace(/\\+approx/g, '≈')
+
+  s = s.replace(/\\+\[\s*/g, '')
+  s = s.replace(/\s*\\+\]/g, '')
+  s = s.replace(/\\+\(\s*/g, '')
+  s = s.replace(/\s*\\+\)/g, '')
+  s = s.replace(/\$\$\s*/g, '')
+
+  s = s.replace(/\$?CaCO[_3]+\$?|\$CaCO3\$/gi, 'CaCO3')
+  s = s.replace(/\$?NH[_3]+\$?|\$NH3\$/gi, 'NH3')
+  s = s.replace(/\$?NO[_2]+\$?|\$NO2\$/gi, 'NO2')
+  s = s.replace(/\$?H[_2]+S\$?|\$H2S\$/gi, 'H2S')
+  s = s.replace(/\$?O[_2]+\$?|\$O2\$/gi, 'O2')
+  s = s.replace(/\$?CO[_2]+\$?|\$CO2\$/gi, 'CO2')
+  s = s.replace(/\$([^$\n]+)\$/g, '$1')
+  s = s.replace(/\b(2023|2024|2025)\b/g, '2026')
+
+  return s
+}

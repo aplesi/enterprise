@@ -4,16 +4,11 @@
 // kategori resmi KATEGORI_LIST, deduplikasi D1, kuota harian atomik D1, dan gambar Cloudinary.
 
 import { revalidatePath } from 'next/cache'
-import { slugify } from '@/lib/utils'
+import { sanitizeLatexMath, slugify, truncateAtWordBoundary } from '@/lib/utils'
 import { z } from 'zod'
 import { cariKategoriByNama, cariKategoriBySlug, KATEGORI_LIST, type KategoriInfo } from '@/config/kategori'
 import { getPenulisProfileByNama } from '@/config/penulis'
-import {
-  generateGambarDenganFallback,
-  getContextualAquacultureFallback,
-} from '@/lib/ai/cloudflare-image'
-import { buildFallbackImagePrompt, truncateAtWordBoundary } from '@/lib/ai/groq'
-import { sanitizeLatexMath } from '@/lib/ai/skills/article-writer-skill'
+import { getContextualAquacultureFallback } from '@/lib/image/fallback-visual'
 import { getAgentConfig } from '@/lib/auth/agent'
 import {
   generateUniqueSlug,
@@ -613,44 +608,22 @@ export async function agentGenerateDraftImage(
   }
 
   const finalPrompt =
-    prompt?.trim() || buildFallbackImagePrompt(artikel.judul, artikel.kategori)
+    prompt?.trim() ||
+    `Fotografi dokumenter budidaya perikanan Indonesia yang realistis dan natural untuk artikel "${artikel.judul}" (kategori ${artikel.kategori}), pencahayaan alami, rasio 16:9, tanpa teks atau watermark.`
 
-  const imgResult = await generateGambarDenganFallback(finalPrompt, artikel.slug, {
-    judul: artikel.judul,
-    kategori: artikel.kategori,
-  })
-
-  if (imgResult.source !== 'ai') {
-    const detail = imgResult.errorMessage || 'AI Image Router (Google Gemini) tidak merespons.'
-    throw new AgentServiceError(
-      `Generate gambar via AI Router Gemini gagal (${detail}). PERINTAH UNTUK MUSE.AI: Silakan generate gambar ilustrasi sendiri sesuai topik artikel "${artikel.judul}", lalu unggah hasilnya menggunakan tool upload_draft_image (atau POST /api/agent/v1/drafts/${artikel.slug}/image) untuk cover, atau upload_article_media untuk gambar inline.`,
-      502,
-      {
-        fallbackAction: 'muse_generate_image',
-        slug: artikel.slug,
-        suggestedPrompt: finalPrompt,
-        mcpTool: 'upload_draft_image',
-        uploadEndpoint: `/api/agent/v1/drafts/${artikel.slug}/image`,
-        inlineMediaTool: 'upload_article_media',
-      }
-    )
-  }
-
-  const updated = await updateArtikel(artikel.slug, { gambar: imgResult.url })
-  if (!updated) {
-    throw new AgentServiceError(
-      'Gagal memperbarui URL gambar artikel di database Cloudflare D1.',
-      500
-    )
-  }
-
-  return {
-    slug: artikel.slug,
-    gambarUrl: imgResult.url,
-    source: imgResult.source,
-    status: 'draft',
-    adminEditUrl: `/admin/artikel/${artikel.slug}`,
-  }
+  // AI Image Router internal telah dinonaktifkan; seluruh pembuatan gambar didelegasikan ke agen Muse.ai + Cloudinary.
+  throw new AgentServiceError(
+    `AI Image Router internal telah dinonaktifkan. PERINTAH UNTUK MUSE.AI: Silakan generate gambar ilustrasi sendiri sesuai topik artikel "${artikel.judul}", lalu unggah hasilnya menggunakan tool upload_draft_image (atau POST /api/agent/v1/drafts/${artikel.slug}/image) untuk cover, atau upload_article_media untuk gambar inline.`,
+    502,
+    {
+      fallbackAction: 'muse_generate_image',
+      slug: artikel.slug,
+      suggestedPrompt: finalPrompt,
+      mcpTool: 'upload_draft_image',
+      uploadEndpoint: `/api/agent/v1/drafts/${artikel.slug}/image`,
+      inlineMediaTool: 'upload_article_media',
+    }
+  )
 }
 
 function normalizeMimeType(rawMime: string | null | undefined): string {

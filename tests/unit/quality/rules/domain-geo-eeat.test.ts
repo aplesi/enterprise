@@ -11,8 +11,6 @@ import { CategoryWeights } from '@/lib/quality/config/weights'
 import { RuleContext } from '@/lib/quality/engine/context'
 import { AplesiRichDocument } from '@/lib/quality/domain/rich-document'
 import { DEFAULT_CONFIG } from '@/lib/quality/engine/config'
-import { QualityReport } from '@/lib/quality/types'
-import { buildEditorContext, formatContextForLLM } from '@/lib/ai/editor/context'
 import { renderMarkdown } from '@/lib/markdown'
 
 function makeContext(rawMarkdown: string, judul = 'Panduan Budidaya Lele Sangkuriang'): RuleContext {
@@ -154,26 +152,6 @@ describe('Phase 3 Quality Rules (GEO, EEAT, TECHNICAL, FRESHNESS)', () => {
       expect(titleResult.passed).toBe(false)
       expect(titleResult.score).toBe(0)
     })
-  })
-})
-
-describe('Editor Context SNI/KKP Injection', () => {
-  it('injects commodity SNI/KKP bounds into formatContextForLLM output', () => {
-    const doc = {
-      frontmatter: { judul: 'Cara Budidaya Ikan Nila Bioflok yang Menguntungkan' },
-      totalWords: 1200,
-      rawMarkdown: 'Panduan kolam ikan nila agar FCR optimal.'
-    } as unknown as AplesiRichDocument
-    const report = {
-      overall: 92,
-      recommendations: []
-    } as unknown as QualityReport
-
-    const editorContext = buildEditorContext(doc, report, 'panduan')
-    const formatted = formatContextForLLM(editorContext)
-
-    expect(formatted).toContain('STANDAR TEKNIS SNI / KKP KOMODITAS (NILA)')
-    expect(formatted).toContain('SNI')
   })
 })
 
