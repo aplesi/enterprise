@@ -5,7 +5,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getArtikelBySlug, getAllSlugs, getArtikelTerkait } from '@/lib/db/artikel'
 import { generateMetaArtikel, generateJsonLd } from '@/lib/seo'
-import { formatTanggal } from '@/lib/utils'
+import { formatTanggal, stripBodyH1 } from '@/lib/utils'
 import { BreadcrumbJsonLd, FaqJsonLd, HowToJsonLd } from '@/components/seo/JsonLd'
 import { extractFaq } from '@/lib/seo/faq'
 import { extractHowToSteps } from '@/lib/seo/howto'
@@ -50,7 +50,8 @@ export default async function ArtikelDetailPage({
   const faqItems = extractFaq(artikel.konten)
 
   // Deteksi apakah konten HTML sudah memuat section FAQ agar tidak terduplikasi dua kali
-  const renderedHtml = artikel.kontenHtml || artikel.konten
+  // Sekaligus bersihkan duplikasi <h1> dari body HTML agar tiap halaman hanya memiliki 1 <h1>
+  const renderedHtml = stripBodyH1(artikel.kontenHtml || artikel.konten)
   const htmlSudahMemuatFaq =
     /(<section[^>]+id="[^"]*(faq|pertanyaan)[^"]*"|<h[23][^>]*>[^<]*(pertanyaan yang sering diajukan|pertanyaan kunci|\bfaq\b)[^<]*<\/h[23]>)/i.test(
       renderedHtml

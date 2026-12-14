@@ -14,7 +14,7 @@ import {
 import { getArtikelTerbaru } from '@/lib/db/artikel'
 import { formatTanggal } from '@/lib/utils'
 import { ArticleSearch } from '@/components/blog/ArticleSearch'
-import { cariKategoriByNama } from '@/config/kategori'
+import { cariKategoriByNama, KATEGORI_LIST } from '@/config/kategori'
 import type { Artikel } from '@/types'
 
 export const revalidate = 300 // cache 5 menit
@@ -83,8 +83,23 @@ function ArticlesSection({ articles }: { articles: Artikel[] }) {
           </Link>
         </div>
 
-        <div className="mt-12 grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
-          {articles.slice(0, 6).map((artikel) => {
+        {/* Navigasi Hub Kategori (Crawlable Internal Links) */}
+        <div className="mt-8 flex flex-wrap gap-2.5">
+          {KATEGORI_LIST.map((kat) => (
+            <Link
+              key={kat.slug}
+              href={`/kategori/${kat.slug}`}
+              prefetch={false}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold text-primary transition-colors hover:border-aqua hover:text-accent"
+            >
+              <span aria-hidden="true">{kat.icon}</span>
+              <span>{kat.nama}</span>
+            </Link>
+          ))}
+        </div>
+
+        <div className="mt-10 grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+          {articles.slice(0, 9).map((artikel) => {
             const katInfo = cariKategoriByNama(artikel.kategori)
             const kategoriSlug = katInfo?.slug
             const kategoriHref = kategoriSlug ? `/kategori/${kategoriSlug}` : '/artikel'
@@ -243,7 +258,7 @@ function CtaBand() {
 }
 
 export default async function HomePage() {
-  const artikelTerbaru = await getArtikelTerbaru(6)
+  const artikelTerbaru = await getArtikelTerbaru(9)
 
   return (
     <main className="min-h-screen bg-background">

@@ -42,7 +42,7 @@ const MCP_SERVER_INFO = {
   version: '1.0.0',
 } as const
 
-export const MCP_TOOLS: readonly McpToolDefinition[] = [
+const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'search_articles',
     description:

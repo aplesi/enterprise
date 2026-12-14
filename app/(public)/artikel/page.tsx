@@ -7,12 +7,44 @@ import { ArticleImageWithFallback } from '@/components/blog/ArticleImageWithFall
 
 export const revalidate = 300 // cache 5 menit
 
-import { KATEGORI_LIST as KATEGORI_TAKSONOMI } from '@/config/kategori'
+import { KATEGORI_LIST as KATEGORI_TAKSONOMI, cariKategoriByNama } from '@/config/kategori'
 
-export const metadata: Metadata = {
-  title: 'Artikel & Panduan Budidaya Ikan — APLESI',
-  description: 'Kumpulan panduan teknis mendalam budidaya ikan air tawar terpercaya dari Asosiasi Pembudidaya Ikan Seluruh Indonesia (APLESI).',
-  alternates: { canonical: 'https://aplesi.my.id/artikel' },
+export async function generateMetadata(props: {
+  searchParams: Promise<{ kategori?: string; halaman?: string }>
+}): Promise<Metadata> {
+  const searchParams = await props.searchParams
+  const kategoriAktif = (searchParams.kategori || '').trim()
+  const parsedHalaman = parseInt(searchParams.halaman || '1', 10)
+  const halaman = Number.isFinite(parsedHalaman) && parsedHalaman > 1 ? parsedHalaman : 1
+
+  const baseDesc =
+    'Kumpulan panduan teknis mendalam budidaya ikan air tawar terpercaya dari Asosiasi Pembudidaya Ikan Seluruh Indonesia (APLESI).'
+
+  if (kategoriAktif) {
+    const matchedKategori = cariKategoriByNama(kategoriAktif)
+    const canonical = matchedKategori
+      ? `https://aplesi.my.id/kategori/${matchedKategori.slug}`
+      : 'https://aplesi.my.id/artikel'
+    return {
+      title: `${matchedKategori ? matchedKategori.nama : kategoriAktif} — Artikel Budidaya Ikan`,
+      description: matchedKategori ? matchedKategori.deskripsi : baseDesc,
+      alternates: { canonical },
+    }
+  }
+
+  if (halaman > 1) {
+    return {
+      title: `Artikel & Panduan Budidaya Ikan (Halaman ${halaman})`,
+      description: `${baseDesc} Halaman ${halaman}.`,
+      alternates: { canonical: `https://aplesi.my.id/artikel?halaman=${halaman}` },
+    }
+  }
+
+  return {
+    title: 'Artikel & Panduan Budidaya Ikan — APLESI',
+    description: baseDesc,
+    alternates: { canonical: 'https://aplesi.my.id/artikel' },
+  }
 }
 
 const KATEGORI_LIST = [
@@ -20,7 +52,7 @@ const KATEGORI_LIST = [
   ...KATEGORI_TAKSONOMI.map((k) => ({ label: k.nama, value: k.nama })),
 ]
 
-const PER_HALAMAN = 9
+const PER_HALAMAN = 12
 
 function Breadcrumb() {
   return (
@@ -42,7 +74,8 @@ export default async function ArtikelPage(
 ) {
   const searchParams = await props.searchParams;
   const kategoriAktif = searchParams.kategori || ''
-  const halaman = Math.max(1, parseInt(searchParams.halaman || '1'))
+  const parsedHalaman = parseInt(searchParams.halaman || '1', 10)
+  const halaman = Number.isFinite(parsedHalaman) && parsedHalaman > 0 ? parsedHalaman : 1
 
   // Query ringan: tanpa konten, filter kategori + pagination di SQL
   const [artikelHalaman, total] = await Promise.all([

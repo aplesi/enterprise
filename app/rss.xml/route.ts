@@ -52,13 +52,13 @@ export async function GET() {
       <guid isPermaLink="true">${SITE_URL}/artikel/${artikel.slug}</guid>
       <description><![CDATA[${escapeCdata(artikel.ringkasan || '')}]]></description>
       <pubDate>${parseSafeDate(artikel.tanggal).toUTCString()}</pubDate>
-      <author>redaksi@aplesi.my.id (${escapeCdata(artikel.penulis || 'Tim Redaksi APLESI')})</author>
+      <author>redaksi@aplesi.my.id (${escapeXmlAttr(artikel.penulis || 'Tim Redaksi APLESI')})</author>
       <category><![CDATA[${escapeCdata(artikel.kategori || '')}]]></category>
       ${(artikel.tags || []).map((tag) => `<category><![CDATA[${escapeCdata(tag)}]]></category>`).join('\n      ')}
       ${enclosureUrl ? `<enclosure url="${escapeXmlAttr(enclosureUrl)}" type="${getImageMimeType(enclosureUrl)}" length="0" />` : ''}
       <content:encoded><![CDATA[
         <img src="${escapeXmlAttr(enclosureUrl || SITE_URL + '/images/og-default.png')}" alt="${escapeXmlAttr(artikel.judul || '')}" />
-        <p>${artikel.ringkasan || ''}</p>
+        <p>${escapeCdata(artikel.ringkasan || '')}</p>
         <p><a href="${SITE_URL}/artikel/${artikel.slug}">Baca artikel lengkap →</a></p>
       ]]></content:encoded>
     </item>`

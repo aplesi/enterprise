@@ -81,3 +81,18 @@ export function generateFrontmatter(data: Record<string, unknown>): string {
   lines.push('---')
   return lines.join('\n')
 }
+
+/**
+ * Menghapus duplikasi <h1> dari body HTML artikel (karena template detail artikel
+ * sudah merender <h1>{artikel.judul}</h1> di <header>).
+ * - Jika elemen pertama body adalah <h1>, tag tersebut dihapus agar judul tidak tampil ganda.
+ * - Jika ada <h1> lain di tengah konten, diturunkan menjadi <h2> demi hierarki heading yang valid.
+ */
+export function stripBodyH1(html: string): string {
+  if (!html) return ''
+  let cleaned = html.replace(/^\s*<h1\b[^>]*>[\s\S]*?<\/h1>\s*/i, '')
+  cleaned = cleaned
+    .replace(/<h1(\b[^>]*)>/gi, '<h2$1>')
+    .replace(/<\/h1>/gi, '</h2>')
+  return cleaned
+}

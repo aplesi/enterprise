@@ -1,5 +1,8 @@
 import { marked, Token, TokensList } from 'marked'
 import { sanitizeLatexMath } from './ai/skills/article-writer-skill'
+import { stripBodyH1 } from '@/lib/utils'
+
+export { stripBodyH1 }
 
 const CALLOUT_SELF_CLOSE_REGEX =
   /^\s*<p>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*<\/p>\s*([\s\S]*)$/i
@@ -28,11 +31,34 @@ function transformCalloutBlockquotes(html: string): string {
 
 export function renderMarkdown(markdown: string): string {
   const cleanMarkdown = sanitizeLatexMath(markdown)
-  const tokens = marked.lexer(cleanMarkdown)
+  const rawTokens = marked.lexer(cleanMarkdown)
+
+  // Normalisasi heading H1 di dalam body markdown:
+  // - Hapus H1 pertama di awal dokumen (duplikat judul halaman)
+  // - Turunkan H1 lain di tengah artikel menjadi H2
+  let seenContentToken = false
+  const normalizedTokens: Token[] = []
+  for (const token of rawTokens) {
+    if (token.type === 'space') {
+      normalizedTokens.push(token)
+      continue
+    }
+    if (!seenContentToken && token.type === 'heading' && token.depth === 1) {
+      seenContentToken = true
+      continue
+    }
+    seenContentToken = true
+    if (token.type === 'heading' && token.depth === 1) {
+      normalizedTokens.push({ ...token, depth: 2 })
+    } else {
+      normalizedTokens.push(token)
+    }
+  }
+
   const groupedTokens: Token[][] = []
   let currentGroup: Token[] = []
 
-  for (const token of tokens) {
+  for (const token of normalizedTokens) {
     if (token.type === 'heading' && token.depth === 2) {
       if (currentGroup.length > 0) {
         groupedTokens.push(currentGroup)
@@ -53,7 +79,7 @@ export function renderMarkdown(markdown: string): string {
     
     // Cast kembali ke TokensList karena marked.parser membutuhkannya
     const tokenList = group as TokensList
-    tokenList.links = tokens.links // Penting agar referensi link [id] tetap jalan
+    tokenList.links = rawTokens.links // Penting agar referensi link [id] tetap jalan
     
     const groupHtml = transformCalloutBlockquotes(marked.parser(tokenList))
     
@@ -70,5 +96,5 @@ export function renderMarkdown(markdown: string): string {
     }
   }
 
-  return finalHtml
+  return stripBodyH1(finalHtml)
 }

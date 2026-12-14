@@ -12,7 +12,7 @@ describe('SEO sitemap & robots configuration', () => {
     it('mengembalikan hanya satu sitemap https://aplesi.my.id/sitemap.xml tanpa news-sitemap.xml', () => {
       const robotsConfig = robots()
       expect(robotsConfig.sitemap).toBe('https://aplesi.my.id/sitemap.xml')
-      expect(robotsConfig.host).toBe('https://aplesi.my.id')
+      expect(robotsConfig.host).toBeUndefined()
     })
 
     it('memiliki aturan untuk Googlebot dan crawler AdSense yang mengizinkan crawl', () => {

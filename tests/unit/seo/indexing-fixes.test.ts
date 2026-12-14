@@ -7,7 +7,9 @@ import * as dbArtikel from '@/lib/db/artikel'
 import * as dbProduk from '@/lib/db/produk'
 import * as dbBerita from '@/lib/db/berita'
 import { cariKategoriByNama } from '@/config/kategori'
+import { generateMetadata as generateMetadataArtikelList } from '@/app/(public)/artikel/page'
 import { generateMetadata as generateMetadataArtikel } from '@/app/(public)/artikel/[slug]/page'
+import { renderMarkdown, stripBodyH1 } from '@/lib/markdown'
 import { generateMetadata as generateMetadataKategori } from '@/app/(public)/kategori/[slug]/page'
 import { generateMetadata as generateMetadataPenulis } from '@/app/(public)/penulis/[nama]/page'
 import { generateMetadata as generateMetadataProduk } from '@/app/(public)/produk/[slug]/page'
@@ -223,6 +225,75 @@ describe('Technical SEO Indexing & Crawlability Fixes', () => {
     it('script legacy berita GitHub (scripts/generate-berita-artikel.mjs) telah dihapus', () => {
       const legacyPath = path.join(process.cwd(), 'scripts/generate-berita-artikel.mjs')
       expect(fs.existsSync(legacyPath)).toBe(false)
+    })
+  })
+
+  describe('6. Duplicate H1 prevention and /artikel pagination canonicals', () => {
+    it('renderMarkdown menghapus H1 pembuka dan menurunkan H1 di tengah body menjadi H2', () => {
+      const md = [
+        '# Judul Artikel Utama',
+        '',
+        'Paragraf pembuka artikel.',
+        '',
+        '# Subjudul Salah Level',
+        '',
+        'Paragraf isi.',
+        '',
+        '## Bagian Kedua',
+        '',
+        'Isi bagian kedua.',
+      ].join('\n')
+
+      const html = renderMarkdown(md)
+      expect(html).not.toMatch(/<h1\b/i)
+      expect(html).not.toContain('Judul Artikel Utama')
+      expect(html).toContain('<h2>Subjudul Salah Level</h2>')
+      expect(html).toContain('<h2>Bagian Kedua</h2>')
+    })
+
+    it('stripBodyH1 membersihkan <h1> lama dari HTML D1 yang sudah tersimpan', () => {
+      const legacyHtml = '<h1>Judul Duplikat</h1>\n<p>Isi paragraf.</p>\n<h1>Bagian Tengah</h1>'
+      const cleaned = stripBodyH1(legacyHtml)
+      expect(cleaned).not.toMatch(/<h1\b/i)
+      expect(cleaned).not.toContain('Judul Duplikat')
+      expect(cleaned).toContain('<p>Isi paragraf.</p>')
+      expect(cleaned).toContain('<h2>Bagian Tengah</h2>')
+    })
+
+    it('generateMetadata /artikel menghasilkan self-referencing canonical untuk pagination & kategori', async () => {
+      const page1 = await generateMetadataArtikelList({ searchParams: Promise.resolve({}) })
+      expect(page1.alternates?.canonical).toBe('https://aplesi.my.id/artikel')
+
+      const page2 = await generateMetadataArtikelList({ searchParams: Promise.resolve({ halaman: '2' }) })
+      expect(page2.alternates?.canonical).toBe('https://aplesi.my.id/artikel?halaman=2')
+      expect(String(page2.title)).toContain('Halaman 2')
+
+      const kat = await generateMetadataArtikelList({ searchParams: Promise.resolve({ kategori: 'Pembenihan' }) })
+      expect(kat.alternates?.canonical).toBe('https://aplesi.my.id/kategori/pembenihan')
+    })
+
+    it('RSS Feed meng-escape ampersand (&) pada nama penulis agar XML tetap valid', async () => {
+      vi.spyOn(dbArtikel, 'getRssData').mockResolvedValueOnce([
+        {
+          slug: 'uji-penulis-ampersand',
+          judul: 'Uji Penulis',
+          ringkasan: 'Ringkasan ]]> aman',
+          konten: 'Konten...',
+          gambar: '',
+          kategori: 'Tips & Trik',
+          tags: [],
+          penulis: 'Tim Redaksi & Peninjau APLESI',
+          tanggal: '2026-12-14',
+          status: 'published',
+        },
+      ])
+
+      const response = await getRss()
+      const xmlText = await response.text()
+      expect(xmlText).toContain('Tim Redaksi &amp; Peninjau APLESI')
+      const parser = new XMLParser({ ignoreAttributes: false, processEntities: true })
+      const parsed = parser.parse(xmlText)
+      expect(parsed.rss.channel.item.title).toBe('Uji Penulis')
     })
   })
 })
