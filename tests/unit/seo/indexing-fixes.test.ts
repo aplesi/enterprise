@@ -4,16 +4,12 @@ import { match } from 'path-to-regexp'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as dbArtikel from '@/lib/db/artikel'
-import * as dbProduk from '@/lib/db/produk'
-import * as dbBerita from '@/lib/db/berita'
 import { cariKategoriByNama } from '@/config/kategori'
 import { generateMetadata as generateMetadataArtikelList } from '@/app/(public)/artikel/page'
 import { generateMetadata as generateMetadataArtikel } from '@/app/(public)/artikel/[slug]/page'
 import { renderMarkdown, stripBodyH1 } from '@/lib/markdown'
 import { generateMetadata as generateMetadataKategori } from '@/app/(public)/kategori/[slug]/page'
 import { generateMetadata as generateMetadataPenulis } from '@/app/(public)/penulis/[nama]/page'
-import { generateMetadata as generateMetadataProduk } from '@/app/(public)/produk/[slug]/page'
-import { generateMetadata as generateMetadataNews } from '@/app/(public)/news/[slug]/page'
 import { GET as getRss } from '@/app/rss.xml/route'
 import nextConfig from '@/next.config.js'
 
@@ -68,20 +64,6 @@ describe('Technical SEO Indexing & Crawlability Fixes', () => {
     it('mengembalikan metadata jika penulis ditemukan', async () => {
       const meta = await generateMetadataPenulis({ params: Promise.resolve({ nama: 'tim-redaksi-aplesi' }) })
       expect(meta.title).toContain('Tim Redaksi APLESI')
-    })
-
-    it('memanggil notFound() jika produk tidak ditemukan', async () => {
-      vi.spyOn(dbProduk, 'getProdukBySlug').mockResolvedValueOnce(null)
-      await expect(
-        generateMetadataProduk({ params: Promise.resolve({ slug: 'produk-palsu' }) })
-      ).rejects.toThrow()
-    })
-
-    it('memanggil notFound() jika news tidak ditemukan', async () => {
-      vi.spyOn(dbBerita, 'getBeritaBySlug').mockResolvedValueOnce(null)
-      await expect(
-        generateMetadataNews({ params: Promise.resolve({ slug: 'berita-tidak-ada' }) })
-      ).rejects.toThrow()
     })
   })
 

@@ -12,7 +12,6 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith('/api/auth/') ||
     pathname.startsWith('/api/subscriber') ||
     pathname.startsWith('/api/ads-config') ||
-    pathname === '/api/news' ||
     pathname.startsWith('/api/agent/') ||
     pathname === '/api/webhooks'
   const isProtectedApi = isApiRoute && !isPublicOrDelegatedApi

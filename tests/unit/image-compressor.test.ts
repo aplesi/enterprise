@@ -1,73 +1,46 @@
 import { describe, it, expect } from 'vitest'
-import sharp from 'sharp'
 import { optimizeImageForWeb } from '../../lib/image/compressor'
 
-describe('Image Compressor Module (WebP 16:9 Optimization)', () => {
-  it('harus mengompresi buffer JPEG menjadi WebP dengan rasio dan kualitas optimal', async () => {
-    // Buat dummy JPEG 1280x720 (16:9) dengan noise/pola warna
-    const rawJpg = await sharp({
-      create: {
-        width: 1280,
-        height: 720,
-        channels: 3,
-        background: { r: 40, g: 120, b: 180 },
-      },
-    })
-      .jpeg({ quality: 95 })
-      .toBuffer()
+describe('Image Compressor Module (Cloudflare Workers Zero-Sharp Pass-Through)', () => {
+  it('mendeteksi format JPEG dari magic bytes tanpa dependensi native sharp', async () => {
+    const fakeJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46])
+    const result = await optimizeImageForWeb(fakeJpeg)
 
-    const result = await optimizeImageForWeb(rawJpg, {
-      maxWidth: 1200,
-      maxHeight: 675,
-      quality: 80,
-    })
+    expect(result.ext).toBe('jpg')
+    expect(result.mimeType).toBe('image/jpeg')
+    expect(result.optimized).toBe(false)
+    expect(result.sizeBefore).toBe(fakeJpeg.length)
+    expect(result.sizeAfter).toBe(fakeJpeg.length)
+    expect(result.buffer).toEqual(fakeJpeg)
+  })
 
-    expect(result.optimized).toBe(true)
+  it('mendeteksi format PNG dari magic bytes secara akurat', async () => {
+    const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00])
+    const result = await optimizeImageForWeb(fakePng)
+
+    expect(result.ext).toBe('png')
+    expect(result.mimeType).toBe('image/png')
+    expect(result.sizeAfter).toBe(fakePng.length)
+  })
+
+  it('mendeteksi format WebP dari magic bytes RIFF....WEBP secara akurat', async () => {
+    const fakeWebp = Buffer.from('RIFF\x24\x00\x00\x00WEBPVP8 ', 'latin1')
+    const result = await optimizeImageForWeb(fakeWebp)
+
     expect(result.ext).toBe('webp')
     expect(result.mimeType).toBe('image/webp')
-    expect(result.sizeAfter).toBeLessThan(result.sizeBefore)
-    expect(result.savingsPercent).toBeGreaterThan(0)
-    expect(result.width).toBeLessThanOrEqual(1200)
-    expect(result.height).toBeLessThanOrEqual(675)
-
-    // Verifikasi bahwa buffer yang dihasilkan adalah WebP valid (magic bytes: RIFF....WEBP)
-    const header = result.buffer.subarray(0, 12).toString('ascii')
-    expect(header.startsWith('RIFF')).toBe(true)
-    expect(header.endsWith('WEBP')).toBe(true)
+    expect(result.sizeAfter).toBe(fakeWebp.length)
   })
 
-  it('harus menghormati withoutEnlargement agar gambar kecil tidak dipaksa membesar', async () => {
-    const smallJpg = await sharp({
-      create: {
-        width: 400,
-        height: 225,
-        channels: 3,
-        background: { r: 10, g: 80, b: 50 },
-      },
-    })
-      .jpeg({ quality: 90 })
-      .toBuffer()
+  it('melakukan fallback aman ke jpg saat magic bytes tidak dikenali tanpa crash', async () => {
+    const unknownBuffer = Buffer.from('DATA_TIDAK_DIKENALI_1234567890')
+    const result = await optimizeImageForWeb(unknownBuffer)
 
-    const result = await optimizeImageForWeb(smallJpg, {
-      maxWidth: 1200,
-      maxHeight: 675,
-      withoutEnlargement: true,
-    })
-
-    expect(result.optimized).toBe(true)
-    expect(result.width).toBe(400)
-    expect(result.height).toBe(225)
-  })
-
-  it('harus melakukan graceful fallback saat buffer gambar korup / tidak valid tanpa crash', async () => {
-    const corruptedBuffer = Buffer.from('BUKAN_DATA_GAMBAR_YANG_VALID_1234567890')
-
-    const result = await optimizeImageForWeb(corruptedBuffer)
-
+    expect(result.ext).toBe('jpg')
+    expect(result.mimeType).toBe('image/jpeg')
     expect(result.optimized).toBe(false)
-    expect(result.sizeAfter).toBe(corruptedBuffer.length)
     expect(result.savingsPercent).toBe(0)
-    expect(result.buffer).toEqual(corruptedBuffer)
+    expect(result.buffer).toEqual(unknownBuffer)
   })
 
   it('harus throw error jika buffer input kosong (0 bytes)', async () => {

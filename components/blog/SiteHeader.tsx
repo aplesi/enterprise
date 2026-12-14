@@ -56,11 +56,9 @@ export function SiteHeader() {
           <nav className="hidden lg:flex items-center gap-1">
             {[
               { href: '/', label: 'Beranda' },
-              { href: '/tentang', label: 'Tentang' },
-              { href: '/program', label: 'Program' },
               { href: '/artikel', label: 'Artikel' },
-              { href: '/news', label: 'News' },
-              { href: '/produk', label: 'Toko' },
+              { href: '/tentang-kami', label: 'Tentang Kami' },
+              { href: '/kontak', label: 'Kontak' },
             ].map((nav) => (
               <Link
                 key={nav.href}

@@ -647,7 +647,7 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
   })
 
   describe('5. Middleware Auth Delegation & Proteksi Route Admin', () => {
-    it('mendelegasikan /api/agent/* dan /api/webhooks sambil tetap memblokir /api/admin/* dan /api/news/process-images tanpa cookie', async () => {
+    it('mendelegasikan /api/agent/* dan /api/webhooks sambil tetap memblokir /api/admin/* dan /api/settings tanpa cookie', async () => {
       const agentReq = new NextRequest('https://aplesi.my.id/api/agent/mcp', { method: 'POST' })
       const agentRes = await middleware(agentReq)
       expect(agentRes.status).not.toBe(401)
@@ -662,11 +662,11 @@ describe('Muse.ai Agent Integration — Tahap 1', () => {
       const adminRes = await middleware(adminReq)
       expect(adminRes.status).toBe(401)
 
-      const newsImgReq = new NextRequest('https://aplesi.my.id/api/news/process-images', {
-        method: 'POST',
+      const settingsReq = new NextRequest('https://aplesi.my.id/api/settings', {
+        method: 'GET',
       })
-      const newsImgRes = await middleware(newsImgReq)
-      expect(newsImgRes.status).toBe(401)
+      const settingsRes = await middleware(settingsReq)
+      expect(settingsRes.status).toBe(401)
     })
 
     it('menjalankan REST GET /api/agent/v1/articles hanya untuk status published', async () => {

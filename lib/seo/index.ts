@@ -11,10 +11,10 @@ const SITE_NAME = 'Aplesi'
 export function generateMetaArtikel(artikel: Artikel): Metadata {
   const url = `${SITE_URL}/artikel/${artikel.slug}`
 
-  // Gunakan gambar generated jika ada, fallback ke dynamic OG
+  // Gunakan gambar cover artikel jika ada, fallback ke aset statis og-default.png
   const ogImage = artikel.gambar && artikel.gambar.startsWith('/')
     ? `${SITE_URL}${artikel.gambar}`
-    : artikel.gambar || `${SITE_URL}/og?judul=${encodeURIComponent(artikel.judul)}&kategori=${encodeURIComponent(artikel.kategori)}&tanggal=${encodeURIComponent(artikel.tanggal)}`
+    : artikel.gambar || `${SITE_URL}/images/og-default.png`
 
   return {
     title: artikel.seoTitle || artikel.judul,
@@ -57,8 +57,10 @@ export function generateMetaArtikel(artikel: Artikel): Metadata {
 
 export function generateJsonLd(artikel: Artikel): string {
   const ogImage = artikel.gambar
-    ? `${SITE_URL}${artikel.gambar.startsWith('/') ? '' : '/'}${artikel.gambar}`
-    : `${SITE_URL}/og?judul=${encodeURIComponent(artikel.judul)}`
+    ? artikel.gambar.startsWith('http://') || artikel.gambar.startsWith('https://')
+      ? artikel.gambar
+      : `${SITE_URL}${artikel.gambar.startsWith('/') ? '' : '/'}${artikel.gambar}`
+    : `${SITE_URL}/images/og-default.png`
 
   const ringkasanSingkat = extractRingkasanSingkat(artikel.konten) || artikel.ringkasan
   const referensiTambahan = extractReferensi(artikel.konten)

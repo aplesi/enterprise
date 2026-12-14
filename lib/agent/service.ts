@@ -4,7 +4,7 @@
 // kategori resmi KATEGORI_LIST, deduplikasi D1, kuota harian atomik D1, dan gambar Cloudinary.
 
 import { revalidatePath } from 'next/cache'
-import slugify from 'slugify'
+import { slugify } from '@/lib/utils'
 import { z } from 'zod'
 import { cariKategoriByNama, cariKategoriBySlug, KATEGORI_LIST, type KategoriInfo } from '@/config/kategori'
 import { getPenulisProfileByNama } from '@/config/penulis'
@@ -515,7 +515,7 @@ export async function agentCreateDraft(rawInput: unknown): Promise<AgentDraftRes
 
   // 5. Deduplikasi judul & slug terhadap seluruh artikel di D1
   const rawBaseSlug = input.slug?.trim() || input.judul
-  const baseSlug = slugify(rawBaseSlug, { lower: true, strict: true, locale: 'id' }) || 'artikel'
+  const baseSlug = slugify(rawBaseSlug) || 'artikel'
   const existing = await getAllExistingSlugsAndTitles()
   const duplicateMatch = findDuplicateTopic(input.judul, baseSlug, existing)
   if (duplicateMatch) {
@@ -990,11 +990,7 @@ export async function agentUploadArticleMedia(
   const { bytes, mimeType: resolvedMime } = await resolveValidatedImageInput(input)
 
   const cleanLabel =
-    slugify(input.label?.trim() || 'ilustrasi', {
-      lower: true,
-      strict: true,
-      locale: 'id',
-    }).slice(0, 48) || 'ilustrasi'
+    slugify(input.label?.trim() || 'ilustrasi').slice(0, 48) || 'ilustrasi'
 
   const cloudinaryConfig = await getCloudinaryConfig()
   const publicId = `inline-${cleanLabel}-${Date.now()}`

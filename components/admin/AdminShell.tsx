@@ -18,7 +18,6 @@ import {
   Calendar,
   ClipboardList,
   Megaphone,
-  ShoppingBag,
   DollarSign,
   BarChart3,
   KeyRound,
@@ -66,7 +65,6 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
     title: 'Monetisasi',
     items: [
       { label: 'Iklan AdSense', href: '/admin/ads', icon: Megaphone },
-      { label: 'Produk', href: '/admin/produk', icon: ShoppingBag },
       { label: 'Afiliasi', href: '/admin/afiliasi', icon: DollarSign },
     ],
   },

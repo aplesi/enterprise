@@ -1,5 +1,5 @@
-// lib/news/visual.ts
-// Helper visual fallback untuk kategori/topik berita perikanan
+// lib/image/fallback-visual.ts
+// Helper visual fallback untuk kategori/topik artikel budidaya ikan
 
 export interface FallbackVisual {
   bg: string
@@ -53,7 +53,7 @@ export function getFallbackVisual(judul: string): FallbackVisual {
   }
   return {
     bg: 'from-midnight via-slate-900 to-azure/60',
-    badge: 'Kabar Perikanan',
+    badge: 'Panduan Perikanan',
     icon: '🌊',
   }
 }

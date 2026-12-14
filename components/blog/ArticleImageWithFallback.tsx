@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
-import { getFallbackVisual } from '@/lib/news/visual'
+import { getFallbackVisual } from '@/lib/image/fallback-visual'
 
 interface ArticleImageWithFallbackProps {
   src?: string | null
