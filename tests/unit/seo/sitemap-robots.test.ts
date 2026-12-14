@@ -1,31 +1,66 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import robots from '@/app/robots'
+import fs from 'node:fs'
+import path from 'node:path'
 import sitemap from '@/app/sitemap'
 import * as dbArtikel from '@/lib/db/artikel'
+import nextConfig from '@/next.config.js'
+import { mapWithConcurrency } from '@/lib/utils'
 
 describe('SEO sitemap & robots configuration', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
   })
 
-  describe('robots()', () => {
-    it('mengembalikan hanya satu sitemap https://aplesi.my.id/sitemap.xml tanpa news-sitemap.xml', () => {
-      const robotsConfig = robots()
-      expect(robotsConfig.sitemap).toBe('https://aplesi.my.id/sitemap.xml')
-      expect(robotsConfig.host).toBeUndefined()
+  describe('static public/robots.txt (zero Worker execution)', () => {
+    const robotsPath = path.join(process.cwd(), 'public/robots.txt')
+
+    it('tersedia sebagai file statis public/robots.txt tanpa app/robots.ts dan hanya memuat satu sitemap https://aplesi.my.id/sitemap.xml', () => {
+      expect(fs.existsSync(robotsPath)).toBe(true)
+      expect(fs.existsSync(path.join(process.cwd(), 'app/robots.ts'))).toBe(false)
+
+      const content = fs.readFileSync(robotsPath, 'utf-8')
+      expect(content).toContain('Sitemap: https://aplesi.my.id/sitemap.xml')
+      expect(content).not.toContain('news-sitemap.xml')
+      expect(content).not.toMatch(/^Host:/m)
     })
 
     it('memiliki aturan untuk Googlebot dan crawler AdSense yang mengizinkan crawl', () => {
-      const robotsConfig = robots()
-      const rules = Array.isArray(robotsConfig.rules) ? robotsConfig.rules : [robotsConfig.rules]
+      const content = fs.readFileSync(robotsPath, 'utf-8')
+      expect(content).toContain('User-Agent: Googlebot\nAllow: /')
+      expect(content).toContain('User-Agent: Mediapartners-Google\nAllow: /')
+      expect(content).toContain('User-Agent: Google-Display-Ads-Bot\nAllow: /')
+    })
 
-      const googlebotRule = rules.find((r) => r.userAgent === 'Googlebot')
-      expect(googlebotRule).toBeDefined()
-      expect(googlebotRule?.allow).toBe('/')
+    it('next.config.js mengatur Cache-Control public untuk halaman publik & private no-store untuk /admin dan /api', async () => {
+      expect(typeof nextConfig.headers).toBe('function')
+      const rules = await nextConfig.headers!()
 
-      const adsenseRule = rules.find((r) => r.userAgent === 'Mediapartners-Google')
-      expect(adsenseRule).toBeDefined()
-      expect(adsenseRule?.allow).toBe('/')
+      const homeRule = rules.find((r) => r.source === '/')
+      const artikelRule = rules.find((r) => r.source === '/artikel')
+      const sitemapRule = rules.find((r) => r.source === '/sitemap.xml')
+      const adminRule = rules.find((r) => r.source === '/admin/:path*')
+      const apiRule = rules.find((r) => r.source === '/api/:path*')
+
+      expect(homeRule?.headers.find((h) => h.key === 'Cache-Control')?.value).toContain('public')
+      expect(artikelRule?.headers.find((h) => h.key === 'Cache-Control')?.value).toContain('public')
+      expect(sitemapRule?.headers.find((h) => h.key === 'Cache-Control')?.value).toContain('public')
+      expect(adminRule?.headers.find((h) => h.key === 'Cache-Control')?.value).toContain('no-store')
+      expect(apiRule?.headers.find((h) => h.key === 'Cache-Control')?.value).toContain('no-store')
+    })
+
+    it('mapWithConcurrency membatasi jumlah eksekusi paralel sesuai batas', async () => {
+      let active = 0
+      let maxActive = 0
+      const items = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+      const out = await mapWithConcurrency(items, 5, async (n) => {
+        active += 1
+        maxActive = Math.max(maxActive, active)
+        await new Promise((r) => setTimeout(r, 5))
+        active -= 1
+        return n * 2
+      })
+      expect(maxActive).toBeLessThanOrEqual(5)
+      expect(out).toEqual([2, 4, 6, 8, 10, 12, 14, 16, 18, 20])
     })
   })
 

@@ -4,6 +4,10 @@
   "main": ".open-next/worker.js",
   "compatibility_date": "2025-06-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "upload_source_maps": true,
+  "cache": {
+    "enabled": true
+  },
   "routes": [
     { "pattern": "aplesi.my.id/*", "zone_name": "aplesi.my.id" },
     { "pattern": "www.aplesi.my.id/*", "zone_name": "aplesi.my.id" }
@@ -32,6 +36,10 @@
     }
   ],
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    }
   }
 }

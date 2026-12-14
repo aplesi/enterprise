@@ -11,6 +11,7 @@ import {
   isGoogleSeoAuthConfigured,
 } from '@/lib/google/auth'
 import { getGscPerformance } from '@/lib/google/gsc'
+import { mapWithConcurrency } from '@/lib/utils'
 import type {
   GoogleSeoConfig,
   KeywordCompetitionLevel,
@@ -51,7 +52,10 @@ async function fetchGoogleAutocomplete(query: string): Promise<string[]> {
       },
       signal: controller.signal,
     })
-    if (!res.ok) return []
+    if (!res.ok) {
+      await res.body?.cancel()
+      return []
+    }
     const parsed = (await res.json()) as unknown
     if (Array.isArray(parsed) && Array.isArray(parsed[1])) {
       return (parsed[1] as unknown[])
@@ -261,10 +265,10 @@ export async function researchKeywords(
       }
     }
 
-    const suggestBatches = await Promise.all(
-      Array.from(queriesToFetch)
-        .slice(0, 8)
-        .map((q) => fetchGoogleAutocomplete(q))
+    const suggestBatches = await mapWithConcurrency(
+      Array.from(queriesToFetch).slice(0, 8),
+      5,
+      (q) => fetchGoogleAutocomplete(q)
     )
 
     let autoCount = 0

@@ -96,3 +96,47 @@ export function stripBodyH1(html: string): string {
     .replace(/<\/h1>/gi, '</h2>')
   return cleaned
 }
+
+/**
+ * Menjalankan task async dengan batas konkurensi maksimal (default 5)
+ * agar tidak menabrak batas 6 koneksi keluar simultan Cloudflare Workers.
+ */
+export async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  if (items.length === 0) return []
+  const limit = Math.max(1, Math.min(Math.floor(concurrency), items.length))
+  const results = new Array<R>(items.length)
+  let nextIndex = 0
+
+  async function runWorker(): Promise<void> {
+    while (nextIndex < items.length) {
+      const current = nextIndex
+      nextIndex += 1
+      results[current] = await worker(items[current], current)
+    }
+  }
+
+  await Promise.all(Array.from({ length: limit }, () => runWorker()))
+  return results
+}
+
+/**
+ * Versi Promise.allSettled dengan batas konkurensi maksimal (default 5).
+ */
+export async function mapSettledWithConcurrency<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>
+): Promise<PromiseSettledResult<R>[]> {
+  return mapWithConcurrency(items, concurrency, async (item, index) => {
+    try {
+      const value = await worker(item, index)
+      return { status: 'fulfilled' as const, value }
+    } catch (reason: unknown) {
+      return { status: 'rejected' as const, reason }
+    }
+  })
+}

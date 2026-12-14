@@ -15,7 +15,7 @@ import { getBeritaTerbaru, insertBeritaBatch, countBerita, updateGambarUrl } fro
 import { rewriteBeritaBatch } from '@/lib/ai/groq'
 import { downloadDanSimpanGambar, generateGambarDanSimpan } from '@/lib/ai/cloudflare-image'
 import { buildFallbackImagePrompt } from '@/lib/ai/groq'
-import { slugify } from '@/lib/utils'
+import { slugify, mapSettledWithConcurrency } from '@/lib/utils'
 
 const KATA_KUNCI_ID = [
   'budidaya ikan indonesia', 'produksi perikanan nasional', 'ekspor udang',
@@ -70,8 +70,7 @@ export interface HasilScrape {
 export async function scrapeBeritaPerikanan(): Promise<HasilScrape> {
   const sumberGagal: string[] = []
 
-  const hasil = await Promise.allSettled(
-    SUMBER_BERITA.map(async (sumber) => {
+  const hasil = await mapSettledWithConcurrency(SUMBER_BERITA, 5, async (sumber) => {
       const res = await fetch(sumber.url, {
         headers: {
           'User-Agent': 'Mozilla/5.0 (compatible; AplesiNewsBot/1.0; +https://aplesi.my.id)',
@@ -80,7 +79,10 @@ export async function scrapeBeritaPerikanan(): Promise<HasilScrape> {
         signal: AbortSignal.timeout(12000),
       })
 
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      if (!res.ok) {
+        await res.body?.cancel()
+        throw new Error(`HTTP ${res.status}`)
+      }
       const xml = await res.text()
       const mentah = parseRSSFeed(xml)
 
@@ -100,7 +102,6 @@ export async function scrapeBeritaPerikanan(): Promise<HasilScrape> {
           })
         )
     })
-  )
 
   const semua: BeritaItem[] = []
   hasil.forEach((r, i) => {
@@ -231,7 +232,10 @@ export async function resolveGoogleNewsUrl(googleUrl: string): Promise<string> {
       signal: AbortSignal.timeout(6000),
     })
 
-    if (!pageRes.ok) return googleUrl
+    if (!pageRes.ok) {
+      await pageRes.body?.cancel()
+      return googleUrl
+    }
     const html = await pageRes.text()
 
     const sg = html.match(/data-n-a-sg="([^"]+)"/)?.[1]
@@ -256,7 +260,10 @@ export async function resolveGoogleNewsUrl(googleUrl: string): Promise<string> {
       signal: AbortSignal.timeout(6000),
     })
 
-    if (!rpcRes.ok) return googleUrl
+    if (!rpcRes.ok) {
+      await rpcRes.body?.cancel()
+      return googleUrl
+    }
     const text = await rpcRes.text()
     const splitParts = text.split('\n\n')
     if (splitParts.length >= 2) {
@@ -323,7 +330,10 @@ export async function scrapeOgImage(pageUrl: string): Promise<string> {
       signal: AbortSignal.timeout(8000),
     })
 
-    if (!res.ok) return ''
+    if (!res.ok) {
+      await res.body?.cancel()
+      return ''
+    }
     const html = await res.text()
 
     // 1. og:image

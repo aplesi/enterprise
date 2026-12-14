@@ -317,6 +317,7 @@ export async function testCloudinaryConnection(
       }
     }
 
+    await response.body?.cancel()
     return {
       success: true,
       cloudName,

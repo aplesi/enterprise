@@ -23,6 +23,48 @@ const nextConfig = {
     SITE_DESCRIPTION: 'Portal Budidaya Lele Terlengkap di Indonesia',
   },
 
+  async headers() {
+    const publicHtmlCache = [
+      {
+        key: 'Cache-Control',
+        value: 'public, max-age=600, s-maxage=600, stale-while-revalidate=3600',
+      },
+    ]
+    const publicXmlCache = [
+      {
+        key: 'Cache-Control',
+        value: 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400',
+      },
+    ]
+    const privateNoStore = [
+      {
+        key: 'Cache-Control',
+        value: 'private, no-store, max-age=0',
+      },
+    ]
+
+    return [
+      // Rute privat, autentikasi, API, pencarian, & affiliate redirect: WAJIB tidak di-cache
+      { source: '/admin/:path*', headers: privateNoStore },
+      { source: '/api/:path*', headers: privateNoStore },
+      { source: '/cari', headers: privateNoStore },
+      { source: '/go/:path*', headers: privateNoStore },
+      // Sitemap & RSS publik: aman di-cache di Cloudflare Edge
+      { source: '/sitemap.xml', headers: publicXmlCache },
+      { source: '/rss.xml', headers: publicXmlCache },
+      // Halaman HTML publik terindeks Google: aktifkan tiered cache & request collapsing
+      { source: '/', headers: publicHtmlCache },
+      { source: '/artikel', headers: publicHtmlCache },
+      { source: '/artikel/:slug', headers: publicHtmlCache },
+      { source: '/kategori/:slug', headers: publicHtmlCache },
+      { source: '/penulis/:nama', headers: publicHtmlCache },
+      { source: '/tentang-kami', headers: publicHtmlCache },
+      { source: '/kontak', headers: publicHtmlCache },
+      { source: '/privacy-policy', headers: publicHtmlCache },
+      { source: '/disclaimer', headers: publicHtmlCache },
+    ]
+  },
+
   async redirects() {
     return [
       {

@@ -3,6 +3,7 @@
 // dan OAuth2 Refresh Token untuk Google Ads — 100% kompatibel Cloudflare Workers (0 library tambahan).
 
 import { kvGet, kvSet } from '@/lib/cloudflare/kv'
+import { mapWithConcurrency } from '@/lib/utils'
 import type { GoogleSeoConfig } from '@/types'
 
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token'
@@ -26,22 +27,24 @@ export async function getGoogleSeoConfig(
 ): Promise<GoogleSeoConfig> {
   let kvValues: Array<string | null> = Array(13).fill(null)
 
+  const kvKeys = [
+    'settings:GOOGLE_SERVICE_ACCOUNT_EMAIL',
+    'settings:GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY',
+    'settings:GSC_SITE_URL',
+    'settings:GA4_PROPERTY_ID',
+    'settings:GOOGLE_ADS_DEVELOPER_TOKEN',
+    'settings:GOOGLE_ADS_CUSTOMER_ID',
+    'settings:GOOGLE_ADS_LOGIN_CUSTOMER_ID',
+    'settings:GOOGLE_ADS_CLIENT_ID',
+    'settings:GOOGLE_ADS_CLIENT_SECRET',
+    'settings:GOOGLE_ADS_REFRESH_TOKEN',
+    'settings:GOOGLE_SEO_OAUTH_CLIENT_ID',
+    'settings:GOOGLE_SEO_OAUTH_CLIENT_SECRET',
+    'settings:GOOGLE_SEO_OAUTH_REFRESH_TOKEN',
+  ] as const
+
   try {
-    kvValues = await Promise.all([
-      kvGet('settings:GOOGLE_SERVICE_ACCOUNT_EMAIL'),
-      kvGet('settings:GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY'),
-      kvGet('settings:GSC_SITE_URL'),
-      kvGet('settings:GA4_PROPERTY_ID'),
-      kvGet('settings:GOOGLE_ADS_DEVELOPER_TOKEN'),
-      kvGet('settings:GOOGLE_ADS_CUSTOMER_ID'),
-      kvGet('settings:GOOGLE_ADS_LOGIN_CUSTOMER_ID'),
-      kvGet('settings:GOOGLE_ADS_CLIENT_ID'),
-      kvGet('settings:GOOGLE_ADS_CLIENT_SECRET'),
-      kvGet('settings:GOOGLE_ADS_REFRESH_TOKEN'),
-      kvGet('settings:GOOGLE_SEO_OAUTH_CLIENT_ID'),
-      kvGet('settings:GOOGLE_SEO_OAUTH_CLIENT_SECRET'),
-      kvGet('settings:GOOGLE_SEO_OAUTH_REFRESH_TOKEN'),
-    ])
+    kvValues = await mapWithConcurrency(kvKeys, 5, (key) => kvGet(key))
   } catch {
     // Fallback ke process.env bila KV tidak tersedia
   }

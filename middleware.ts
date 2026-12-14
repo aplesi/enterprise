@@ -46,7 +46,9 @@ export async function middleware(req: NextRequest) {
   // Meskipun saat ini belum ada CSRF protection kompleks, kita setidaknya memastikan
   // validasi origin atau content type (opsional)
 
-  return NextResponse.next()
+  const res = NextResponse.next()
+  res.headers.set('Cache-Control', 'private, no-store, max-age=0')
+  return res
 }
 
 export const config = {

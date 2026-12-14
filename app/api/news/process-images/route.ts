@@ -8,6 +8,7 @@ import { getBeritaTanpaGambar, updateGambarUrl, countBeritaTanpaGambar } from '@
 import { scrapeOgImage } from '@/lib/news/scraper'
 import { generateGambarDanSimpan } from '@/lib/ai/cloudflare-image'
 import { buildFallbackImagePrompt } from '@/lib/ai/groq'
+import { mapSettledWithConcurrency } from '@/lib/utils'
 
 export const maxDuration = 60 // 60s timeout for Next.js
 
@@ -47,9 +48,8 @@ export async function POST(req: NextRequest) {
     let aiGeneratedCount = 0
     let fallbackCount = 0
 
-    // Jalankan per item dengan timeout per-item agar tidak exceed execution limit
-    const results = await Promise.allSettled(
-      beritaList.map(async (berita) => {
+    // Jalankan maksimal 5 item paralel per batch agar aman di bawah limit 6 koneksi simultan Workers
+    const results = await mapSettledWithConcurrency(beritaList, 5, async (berita) => {
         let gambarUrl = ''
         let source: 'scraped' | 'ai' | 'fallback' | null = null
 
@@ -98,7 +98,6 @@ export async function POST(req: NextRequest) {
         await updateGambarUrl(berita.ext_id, gambarUrl)
         return { id: berita.ext_id, source, gambarUrl }
       })
-    )
 
     for (const res of results) {
       if (res.status === 'fulfilled' && res.value) {

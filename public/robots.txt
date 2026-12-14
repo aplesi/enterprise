@@ -1,0 +1,37 @@
+User-Agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /go/
+
+User-Agent: Googlebot
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /go/
+
+User-Agent: Mediapartners-Google
+Allow: /
+
+User-Agent: Google-Display-Ads-Bot
+Allow: /
+
+User-Agent: GPTBot
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+User-Agent: PerplexityBot
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+User-Agent: ClaudeBot
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+User-Agent: Bingbot
+Allow: /
+
+Sitemap: https://aplesi.my.id/sitemap.xml

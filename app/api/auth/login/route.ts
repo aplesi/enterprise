@@ -5,26 +5,42 @@ import { cookies } from 'next/headers'
 import { createSessionToken } from '@/lib/auth/crypto'
 
 
-// Simple in-memory rate limiting (Note: in serverless/edge environments this is isolated per instance, 
-// but still provides basic brute-force mitigation).
+// Simple in-memory rate limiting dengan batas ukuran & pembersihan berkala agar tidak bocor memori di Worker isolate.
+const MAX_LOGIN_ATTEMPT_ENTRIES = 500
 const loginAttempts = new Map<string, { count: number; lastAttempt: number }>()
 const MAX_ATTEMPTS = 5
 const LOCKOUT_MS = 60 * 1000 // 1 minute
 
+function pruneLoginAttempts(now: number): void {
+  if (loginAttempts.size < MAX_LOGIN_ATTEMPT_ENTRIES) return
+  for (const [key, entry] of loginAttempts.entries()) {
+    if (now - entry.lastAttempt >= LOCKOUT_MS) {
+      loginAttempts.delete(key)
+    }
+  }
+  while (loginAttempts.size >= MAX_LOGIN_ATTEMPT_ENTRIES) {
+    const oldestKey = loginAttempts.keys().next().value
+    if (oldestKey === undefined) break
+    loginAttempts.delete(oldestKey)
+  }
+}
+
 export async function POST(req: NextRequest) {
   const ip = req.headers.get('x-forwarded-for') || 'unknown-ip'
-  
+  const now = Date.now()
+  pruneLoginAttempts(now)
+
   // Rate limiting check
   const attempts = loginAttempts.get(ip)
   if (attempts && attempts.count >= MAX_ATTEMPTS) {
-    if (Date.now() - attempts.lastAttempt < LOCKOUT_MS) {
+    if (now - attempts.lastAttempt < LOCKOUT_MS) {
       return NextResponse.json(
         { error: 'Terlalu banyak percobaan. Silakan coba lagi nanti.' },
         { status: 429 }
       )
     } else {
       // Reset after lockout period
-      loginAttempts.set(ip, { count: 0, lastAttempt: Date.now() })
+      loginAttempts.delete(ip)
     }
   }
 

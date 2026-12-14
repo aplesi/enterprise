@@ -62,8 +62,8 @@ async function getGoogleIndexingAccessToken(
 
     const data = (await res.json()) as { access_token?: string }
     return data.access_token || null
-  } catch (err: any) {
-    console.warn('[Indexer] Error membuat token Google Indexing:', err.message)
+  } catch (err: unknown) {
+    console.warn('[Indexer] Error membuat token Google Indexing:', err instanceof Error ? err.message : String(err))
     return null
   }
 }
@@ -93,38 +93,25 @@ export async function pingIndexNow(urls: string[]): Promise<boolean> {
     })
 
     if (res.status === 200 || res.status === 202) {
+      await res.body?.cancel()
       console.log(`[Indexer] ✅ IndexNow sukses untuk ${sanitizedUrls.length} URL (Status ${res.status})`)
       return true
     } else {
       console.warn(`[Indexer] ⚠️ IndexNow status ${res.status}:`, await res.text())
       return false
     }
-  } catch (err: any) {
-    console.warn('[Indexer] ⚠️ Gagal menghubungi IndexNow:', err.message)
+  } catch (err: unknown) {
+    console.warn('[Indexer] ⚠️ Gagal menghubungi IndexNow:', err instanceof Error ? err.message : String(err))
     return false
   }
 }
 
 /**
- * Melakukan ping sitemap ke Google dan Bing
+ * Sitemap ping lama (google.com/ping & bing.com/ping) sudah dihentikan resmi oleh Google & Bing
+ * dan digantikan oleh GSC + IndexNow. Dipertahankan sebagai no-op demi kompatibilitas ekspor.
  */
 export async function pingSitemaps(): Promise<void> {
-  const sitemaps = [
-    `${SITE_URL}/sitemap.xml`,
-    `${SITE_URL}/news-sitemap.xml`,
-  ]
-
-  for (const sm of sitemaps) {
-    try {
-      // Ping Google
-      fetch(`https://www.google.com/ping?sitemap=${encodeURIComponent(sm)}`).catch(() => {})
-      // Ping Bing
-      fetch(`https://www.bing.com/ping?sitemap=${encodeURIComponent(sm)}`).catch(() => {})
-    } catch {
-      // Fail silent
-    }
-  }
-  console.log('[Indexer] 📡 Sitemap ping terkirim ke Google & Bing')
+  return
 }
 
 /**
@@ -157,12 +144,13 @@ export async function pingGoogleIndexingApi(urls: string[]): Promise<void> {
         }),
       })
       if (res.ok) {
+        await res.body?.cancel()
         console.log(`[Indexer] ✅ Google Indexing API sukses: ${fullUrl}`)
       } else {
         console.warn(`[Indexer] ⚠️ Google Indexing API status ${res.status}:`, await res.text())
       }
-    } catch (err: any) {
-      console.warn(`[Indexer] ⚠️ Gagal ping Google Indexing API untuk ${fullUrl}:`, err.message)
+    } catch (err: unknown) {
+      console.warn(`[Indexer] ⚠️ Gagal ping Google Indexing API untuk ${fullUrl}:`, err instanceof Error ? err.message : String(err))
     }
   }
 }

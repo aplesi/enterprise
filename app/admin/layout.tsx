@@ -4,6 +4,9 @@
 
 import type { Metadata } from 'next'
 
+// Pastikan seluruh halaman admin (termasuk /admin/login) tidak pernah di-prerender/di-cache publik
+export const dynamic = 'force-dynamic'
+
 export const metadata: Metadata = {
   title: 'Panel Admin',
   alternates: {

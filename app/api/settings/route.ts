@@ -1,6 +1,7 @@
 // app/api/settings/route.ts
 import { NextRequest, NextResponse } from 'next/server'
 import { kvGet, kvSet } from '@/lib/cloudflare/kv'
+import { mapWithConcurrency } from '@/lib/utils'
 
 
 
@@ -25,12 +26,10 @@ const isLocalDevUrl = (val: string) =>
 export async function GET() {
   try {
     const settings: Record<string, string> = {}
-    await Promise.all(
-      ALLOWED_KEYS.map(async (key) => {
-        const val = await kvGet(`settings:${key}`)
-        if (val) settings[key] = val
-      })
-    )
+    await mapWithConcurrency(ALLOWED_KEYS, 5, async (key) => {
+      const val = await kvGet(`settings:${key}`)
+      if (val) settings[key] = val
+    })
 
     if (process.env.NODE_ENV === 'development' && process.env.LOCAL_IMAGE_ROUTER_URL?.trim()) {
       settings.IMAGE_ROUTER_URL = process.env.LOCAL_IMAGE_ROUTER_URL.trim()
@@ -56,19 +55,23 @@ export async function POST(req: NextRequest) {
 
     let skippedLocalRouterUrl = false
 
-    await Promise.all(
-      Object.entries(body)
-        .filter(([key, value]) => ALLOWED_KEYS.includes(key) && value !== undefined && value !== null && typeof value !== 'object')
-        .map(([key, rawValue]) => {
-          const value = String(rawValue)
-          // Cegah URL localhost menimpa KV production saat dev lokal
-          if (process.env.NODE_ENV === 'development' && key === 'IMAGE_ROUTER_URL' && isLocalDevUrl(value)) {
-            skippedLocalRouterUrl = true
-            return Promise.resolve(true)
-          }
-          return kvSet(`settings:${key}`, value)
-        })
+    const entriesToSave = Object.entries(body).filter(
+      ([key, value]) =>
+        ALLOWED_KEYS.includes(key) &&
+        value !== undefined &&
+        value !== null &&
+        typeof value !== 'object'
     )
+
+    await mapWithConcurrency(entriesToSave, 5, ([key, rawValue]) => {
+      const value = String(rawValue)
+      // Cegah URL localhost menimpa KV production saat dev lokal
+      if (process.env.NODE_ENV === 'development' && key === 'IMAGE_ROUTER_URL' && isLocalDevUrl(value)) {
+        skippedLocalRouterUrl = true
+        return Promise.resolve(true)
+      }
+      return kvSet(`settings:${key}`, value)
+    })
 
     const message = skippedLocalRouterUrl
       ? 'Settings disimpan ke Cloudflare KV (URL localhost diabaikan agar production tetap aman)'

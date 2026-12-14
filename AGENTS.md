@@ -291,7 +291,7 @@ JANGAN ubah logika SEO di:
 - `lib/seo/index.ts`
 - `lib/seo/faq.ts`
 - `components/seo/JsonLd.tsx`
-- `app/robots.ts`
+- `public/robots.txt`
 - `app/sitemap.ts`
 
 ---
@@ -317,4 +317,16 @@ JANGAN ubah logika SEO di:
 - Target: 10+ artikel per minggu, auto-generated oleh Groq AI
 - Monetisasi: Google AdSense + link afiliasi (Shopee)
 - Pengguna admin: 1 super admin + kemungkinan 1-2 editor
-- Deployment: Cloudflare Pages (BUKAN Vercel, BUKAN Netlify)
+- Deployment: Cloudflare Workers via OpenNext (`aplesi-worker`)
+
+---
+
+## ⚡ Cloudflare Workers & SEO Guardrails
+
+- Memori Cloudflare Workers dibatasi **128 MB per isolate** (berbagi antar request paralel). Hindari buffering payload besar di memori dan jangan simpan cache/state tak terbatas di global scope (`Map`/`Set` wajib punya batas ukuran & pembersihan entri kedaluwarsa).
+- Gunakan **native binding** (`env.aplesi_db` dan `env.aplesi_kv` via `getCloudflareContext({ async: true })`) saat berjalan di Cloudflare Workers; fallback REST API hanya untuk CLI/scripts lokal.
+- Selalu panggil `await response.body?.cancel()` jika body dari `fetch()` tidak dibaca.
+- Batasi konkurensi `fetch()` eksternal maksimal **5 panggilan paralel per batch** (`mapWithConcurrency` / `mapSettledWithConcurrency`) agar tidak menabrak limit platform **6 koneksi keluar simultan**.
+- `/robots.txt` (`public/robots.txt`) dan aset statis (`/_next/static/*`, `/images/*`, `/ads.txt`) wajib dilayani langsung oleh Cloudflare Static Assets tanpa mengeksekusi Worker. Jangan pernah mengembalikan status 503/403/404 untuk `/robots.txt`.
+- Aktifkan `"cache": { "enabled": true }`, `"upload_source_maps": true`, dan `"observability": { "enabled": true }` di `wrangler.jsonc`.
+- Halaman HTML publik yang dapat diindeks Google serta `/sitemap.xml` dan `/rss.xml` harus memakai header `Cache-Control: public, max-age=..., stale-while-revalidate=...` tanpa `Set-Cookie` atau `Vary: *`. Rute privat/autentikasi (`/admin/*`, `/api/*`, `/cari`, `/go/*`) wajib `Cache-Control: private, no-store, max-age=0`.

@@ -191,7 +191,10 @@ export async function generateViaRouter(
         REQUEST_TIMEOUT_MS
       )
       if (altRes.ok) {
+        await response.body?.cancel()
         response = altRes
+      } else {
+        await altRes.body?.cancel()
       }
     } catch {
       // Biarkan respons awal untuk pesan error
@@ -227,7 +230,10 @@ export async function generateViaRouter(
     if (typeof firstItem === 'string') {
       if (firstItem.startsWith('http://') || firstItem.startsWith('https://')) {
         const imgRes = await fetchWithTimeout(firstItem, {}, REQUEST_TIMEOUT_MS)
-        if (!imgRes.ok) throw new Error(`Gagal mengunduh gambar dari URL router: ${imgRes.status}`)
+        if (!imgRes.ok) {
+          await imgRes.body?.cancel()
+          throw new Error(`Gagal mengunduh gambar dari URL router: ${imgRes.status}`)
+        }
         return await imgRes.arrayBuffer()
       }
       base64Image = firstItem
@@ -238,6 +244,7 @@ export async function generateViaRouter(
       } else if (item.url) {
         const imgRes = await fetchWithTimeout(item.url, {}, REQUEST_TIMEOUT_MS)
         if (!imgRes.ok) {
+          await imgRes.body?.cancel()
           throw new Error(`Gagal mengunduh gambar dari URL OpenAI router: ${imgRes.status}`)
         }
         return await imgRes.arrayBuffer()
@@ -250,7 +257,10 @@ export async function generateViaRouter(
     if (typeof firstItem === 'string') {
       if (firstItem.startsWith('http://') || firstItem.startsWith('https://')) {
         const imgRes = await fetchWithTimeout(firstItem, {}, REQUEST_TIMEOUT_MS)
-        if (!imgRes.ok) throw new Error(`Gagal mengunduh gambar dari URL router: ${imgRes.status}`)
+        if (!imgRes.ok) {
+          await imgRes.body?.cancel()
+          throw new Error(`Gagal mengunduh gambar dari URL router: ${imgRes.status}`)
+        }
         return await imgRes.arrayBuffer()
       }
       base64Image = firstItem
@@ -260,7 +270,10 @@ export async function generateViaRouter(
       else if (item.image) base64Image = item.image
       else if (item.url) {
         const imgRes = await fetchWithTimeout(item.url, {}, REQUEST_TIMEOUT_MS)
-        if (!imgRes.ok) throw new Error(`Gagal mengunduh gambar dari URL router: ${imgRes.status}`)
+        if (!imgRes.ok) {
+          await imgRes.body?.cancel()
+          throw new Error(`Gagal mengunduh gambar dari URL router: ${imgRes.status}`)
+        }
         return await imgRes.arrayBuffer()
       }
     }
@@ -271,7 +284,10 @@ export async function generateViaRouter(
     if (typeof firstItem === 'string') {
       if (firstItem.startsWith('http://') || firstItem.startsWith('https://')) {
         const imgRes = await fetchWithTimeout(firstItem, {}, REQUEST_TIMEOUT_MS)
-        if (!imgRes.ok) throw new Error(`Gagal mengunduh gambar dari URL router: ${imgRes.status}`)
+        if (!imgRes.ok) {
+          await imgRes.body?.cancel()
+          throw new Error(`Gagal mengunduh gambar dari URL router: ${imgRes.status}`)
+        }
         return await imgRes.arrayBuffer()
       }
       base64Image = firstItem
