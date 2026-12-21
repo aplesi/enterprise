@@ -5,14 +5,11 @@ import { useRouter } from 'next/navigation'
 import { Search } from 'lucide-react'
 
 const SUGGESTIONS = [
-  'Budidaya ikan',
+  'Budidaya lele',
   'Budidaya nila',
   'Pakan ikan',
   'Kolam terpal',
   'Bioflok',
-  'Penyakit ikan',
-  'CBIB',
-  'Probiotik',
 ]
 
 export function ArticleSearch() {
@@ -43,18 +40,22 @@ export function ArticleSearch() {
           <div className="pointer-events-none flex items-center pl-5 text-white/60">
             <Search className="h-5 w-5" />
           </div>
+          <label htmlFor="hero-search-input" className="sr-only">
+            Cari panduan, artikel, atau topik budidaya ikan
+          </label>
           <input
+            id="hero-search-input"
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Cari panduan, artikel, atau topik budidaya ikan..."
-            className="h-16 flex-1 bg-transparent px-3 pr-32 text-base text-white placeholder:text-white/50 focus:outline-none"
+            className="h-14 flex-1 bg-transparent px-3 pr-28 text-base text-white placeholder:text-white/60 focus:outline-none sm:h-16"
           />
           <button
             type="button"
             onClick={handleSearch}
-            className="absolute right-2 top-1/2 h-12 -translate-y-1/2 rounded-full gradient-aqua px-6 text-sm font-semibold text-white shadow-glow hover:opacity-95 transition-opacity"
+            className="absolute right-2 top-1/2 h-10 -translate-y-1/2 rounded-full bg-[#0e7490] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#155e75] sm:h-12"
           >
             Cari
           </button>

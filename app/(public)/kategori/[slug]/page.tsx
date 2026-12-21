@@ -123,9 +123,8 @@ export default async function KategoriPage({ params }: { params: Promise<{ slug:
               <div className="space-y-1">
                 {kategoriLain.map(([slug, kat]) => (
                   <Link key={slug} href={`/kategori/${slug}`}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-gray-600 hover:bg-green-50 hover:text-green-700 transition-colors">
-                    <span>{kat.icon}</span>
-                    <span>{kat.nama}</span>
+                    className="block px-3 py-2 rounded-lg text-sm text-gray-600 hover:bg-sky-50 hover:text-[#0e7490] transition-colors">
+                    {kat.nama}
                   </Link>
                 ))}
               </div>

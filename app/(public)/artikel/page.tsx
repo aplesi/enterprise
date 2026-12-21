@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { Home, Calendar, ChevronLeft, ChevronRight, Clock, BookOpen, Sparkles } from 'lucide-react'
+import { Home, Calendar, ChevronLeft, ChevronRight, Clock, BookOpen, Sparkles, Fish } from 'lucide-react'
 import { getArtikelListing, countArtikelFiltered } from '@/lib/db/artikel'
 import { formatTanggal } from '@/lib/utils'
 import { ArticleImageWithFallback } from '@/components/blog/ArticleImageWithFallback'
@@ -159,7 +159,7 @@ export default async function ArtikelPage(
 
             {artikelHalaman.length === 0 ? (
               <div className="py-24 text-center">
-                <div className="mb-4 text-5xl">🐟</div>
+                <Fish className="mx-auto mb-4 h-12 w-12 text-muted-foreground/40" aria-hidden="true" />
                 <h3 className="text-xl font-bold text-primary">Belum ada artikel ditemukan</h3>
                 <p className="mt-2 text-muted-foreground">
                   Tidak ada artikel dengan filter saat ini. Coba pilih kategori atau tab lainnya.

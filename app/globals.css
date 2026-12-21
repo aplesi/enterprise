@@ -40,7 +40,7 @@
   --secondary-foreground: #0A0E27;
   --muted: #E8ECF4;
   --muted-foreground: #6B7280;
-  --accent: #06B6D4;
+  --accent: #0E7490;
   --accent-foreground: #FFFFFF;
   --border: #E5E7EB;
   --ring: #3B82F6;
@@ -404,7 +404,7 @@
   }
 
   .gradient-aqua {
-    background: linear-gradient(135deg, #5bb5d4 0%, #8ed4ed 100%);
+    background: linear-gradient(135deg, #0c5d78 0%, #0e7490 100%);
   }
 
   .text-gradient-aqua {

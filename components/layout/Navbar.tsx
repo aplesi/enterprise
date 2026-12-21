@@ -34,7 +34,9 @@ export function Navbar() {
   return (
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
-        scrolled ? 'glass shadow-card' : 'bg-background/90 backdrop-blur-sm border-b border-gray-100'
+        scrolled
+          ? 'bg-white/95 backdrop-blur-md border-b border-border shadow-sm'
+          : 'bg-white/95 backdrop-blur-sm border-b border-gray-100'
       }`}
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
@@ -69,7 +71,7 @@ export function Navbar() {
           <Link
             href="/artikel"
             prefetch={false}
-            className="inline-flex items-center justify-center rounded-lg gradient-aqua px-5 py-2.5 text-sm font-semibold text-white shadow-glow transition-opacity hover:opacity-95"
+            className="inline-flex items-center justify-center rounded-lg bg-[#0e7490] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#155e75]"
           >
             Baca Panduan
           </Link>
@@ -105,7 +107,7 @@ export function Navbar() {
                 href="/artikel"
                 prefetch={false}
                 onClick={() => setOpen(false)}
-                className="block w-full rounded-lg gradient-aqua px-4 py-2.5 text-center text-sm font-semibold text-white"
+                className="block w-full rounded-lg bg-[#0e7490] px-4 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-[#155e75]"
               >
                 Baca Panduan
               </Link>
