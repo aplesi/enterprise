@@ -4,6 +4,7 @@ import type { Metadata } from 'next'
 import type { Artikel } from '@/types'
 import { extractRingkasanSingkat } from './ringkasan-singkat'
 import { extractReferensi } from './referensi'
+import { safeJsonLdStringify, sanitizeImageUrl } from '@/lib/utils'
 
 const SITE_URL = process.env.SITE_URL || 'https://aplesi.my.id'
 const SITE_NAME = 'Aplesi'
@@ -12,9 +13,7 @@ export function generateMetaArtikel(artikel: Artikel): Metadata {
   const url = `${SITE_URL}/artikel/${artikel.slug}`
 
   // Gunakan gambar cover artikel jika ada, fallback ke aset statis og-default.png
-  const ogImage = artikel.gambar && artikel.gambar.startsWith('/')
-    ? `${SITE_URL}${artikel.gambar}`
-    : artikel.gambar || `${SITE_URL}/images/og-default.png`
+  const ogImage = sanitizeImageUrl(artikel.gambar, SITE_URL, '/images/og-default.png')
 
   return {
     title: artikel.seoTitle || artikel.judul,
@@ -56,11 +55,7 @@ export function generateMetaArtikel(artikel: Artikel): Metadata {
 }
 
 export function generateJsonLd(artikel: Artikel): string {
-  const ogImage = artikel.gambar
-    ? artikel.gambar.startsWith('http://') || artikel.gambar.startsWith('https://')
-      ? artikel.gambar
-      : `${SITE_URL}${artikel.gambar.startsWith('/') ? '' : '/'}${artikel.gambar}`
-    : `${SITE_URL}/images/og-default.png`
+  const ogImage = sanitizeImageUrl(artikel.gambar, SITE_URL, '/images/og-default.png')
 
   const ringkasanSingkat = extractRingkasanSingkat(artikel.konten) || artikel.ringkasan
   const referensiTambahan = extractReferensi(artikel.konten)
@@ -71,7 +66,7 @@ export function generateJsonLd(artikel: Artikel): string {
   }
   citations = Array.from(new Set([...citations, ...referensiTambahan]))
 
-  return JSON.stringify({
+  return safeJsonLdStringify({
     '@context': 'https://schema.org',
     '@type': 'Article',
     headline: artikel.judul,

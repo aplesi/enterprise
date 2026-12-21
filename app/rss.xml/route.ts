@@ -3,6 +3,7 @@
 
 import { NextResponse } from 'next/server'
 import { getRssData } from '@/lib/db/artikel'
+import { sanitizeImageUrl } from '@/lib/utils'
 
 const SITE_URL = 'https://aplesi.my.id'
 const SITE_NAME = 'Aplesi — Portal Budidaya Ikan'
@@ -41,9 +42,7 @@ export async function GET() {
   const rssItems = artikelList
     .map((artikel) => {
       const enclosureUrl = artikel.gambar
-        ? artikel.gambar.startsWith('http')
-          ? artikel.gambar
-          : SITE_URL + artikel.gambar
+        ? sanitizeImageUrl(artikel.gambar, SITE_URL, '/images/og-default.png')
         : ''
       return `
     <item>

@@ -87,6 +87,12 @@ const nextConfig = {
         destination: '/rss.xml',
         permanent: true,
       },
+      // Redirect defensif untuk URL gambar Cloudinary ber-prefix ganda yang pernah terekam Googlebot
+      {
+        source: '/https\\:/res.cloudinary.com/:path*',
+        destination: 'https://res.cloudinary.com/:path*',
+        permanent: true,
+      },
     ]
   },
 }

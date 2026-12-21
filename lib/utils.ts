@@ -194,3 +194,44 @@ export function sanitizeLatexMath(content: string): string {
 
   return s
 }
+
+/**
+ * Menormalkan URL gambar agar tidak pernah menghasilkan double-prefix
+ * seperti `https://aplesi.my.id/https://res.cloudinary.com/...` atau `/https:/...`.
+ */
+export function sanitizeImageUrl(
+  rawUrl: string | undefined | null,
+  siteUrl = 'https://aplesi.my.id',
+  fallbackPath = '/images/og-default.png'
+): string {
+  const base = siteUrl.replace(/\/+$/, '')
+  const fallback = fallbackPath.startsWith('http')
+    ? fallbackPath
+    : `${base}${fallbackPath.startsWith('/') ? '' : '/'}${fallbackPath}`
+
+  if (!rawUrl || typeof rawUrl !== 'string') return fallback
+  let cleaned = rawUrl.trim()
+  if (!cleaned) return fallback
+
+  // Hapus prefix domain situs yang menempel di depan URL absolut http(s)
+  const doublePrefixMatch = cleaned.match(/^(?:https?:\/\/[^/]+)?\/+(https?:\/\/.+)$/i)
+  if (doublePrefixMatch) {
+    cleaned = doublePrefixMatch[1]
+  } else {
+    const collapsedSlashMatch = cleaned.match(/^(?:https?:\/\/[^/]+)?\/+(https?):\/([^/].+)$/i)
+    if (collapsedSlashMatch) {
+      cleaned = `${collapsedSlashMatch[1]}://${collapsedSlashMatch[2]}`
+    }
+  }
+
+  if (/^https?:\/\//i.test(cleaned)) return cleaned
+  return `${base}${cleaned.startsWith('/') ? '' : '/'}${cleaned}`
+}
+
+/**
+ * Serialisasi JSON-LD yang aman untuk disisipkan di dalam `<script type="application/ld+json">`
+ * (meng-escape karakter `<` menjadi `\u003c` agar tidak memutus tag script atau salah diparse crawler).
+ */
+export function safeJsonLdStringify(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c')
+}

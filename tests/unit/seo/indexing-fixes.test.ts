@@ -8,6 +8,7 @@ import { cariKategoriByNama } from '@/config/kategori'
 import { generateMetadata as generateMetadataArtikelList } from '@/app/(public)/artikel/page'
 import { generateMetadata as generateMetadataArtikel } from '@/app/(public)/artikel/[slug]/page'
 import { renderMarkdown, stripBodyH1 } from '@/lib/markdown'
+import { safeJsonLdStringify, sanitizeImageUrl } from '@/lib/utils'
 import { generateMetadata as generateMetadataKategori } from '@/app/(public)/kategori/[slug]/page'
 import { generateMetadata as generateMetadataPenulis } from '@/app/(public)/penulis/[nama]/page'
 import { GET as getRss } from '@/app/rss.xml/route'
@@ -275,6 +276,42 @@ describe('Technical SEO Indexing & Crawlability Fixes', () => {
       const parser = new XMLParser({ ignoreAttributes: false, processEntities: true })
       const parsed = parser.parse(xmlText)
       expect(parsed.rss.channel.item.title).toBe('Uji Penulis')
+    })
+  })
+
+  describe('7. 404/301 cleanup: favicon.ico, Cloudinary URL sanitizer, and safe JSON-LD', () => {
+    it('public/favicon.ico tersedia sebagai aset statis (bukan 404)', () => {
+      const faviconPath = path.join(process.cwd(), 'public/favicon.ico')
+      expect(fs.existsSync(faviconPath)).toBe(true)
+      expect(fs.statSync(faviconPath).size).toBeGreaterThan(0)
+    })
+
+    it('sanitizeImageUrl memperbaiki URL Cloudinary ber-prefix ganda dan path relatif', () => {
+      expect(
+        sanitizeImageUrl('https://aplesi.my.id/https://res.cloudinary.com/jqvo0ztr/image/upload/v1/a.jpg')
+      ).toBe('https://res.cloudinary.com/jqvo0ztr/image/upload/v1/a.jpg')
+
+      expect(
+        sanitizeImageUrl('/https:/res.cloudinary.com/jqvo0ztr/image/upload/v1/b.webp')
+      ).toBe('https://res.cloudinary.com/jqvo0ztr/image/upload/v1/b.webp')
+
+      expect(sanitizeImageUrl('/images/logo.png')).toBe('https://aplesi.my.id/images/logo.png')
+      expect(sanitizeImageUrl('')).toBe('https://aplesi.my.id/images/og-default.png')
+    })
+
+    it('safeJsonLdStringify meng-escape karakter < menjadi \\u003c', () => {
+      const serialized = safeJsonLdStringify({ headline: 'Tes </script><script>alert(1)</script>' })
+      expect(serialized).not.toContain('</script>')
+      expect(serialized).toContain('\\u003c/script>')
+      expect(JSON.parse(serialized)).toEqual({ headline: 'Tes </script><script>alert(1)</script>' })
+    })
+
+    it('next.config.js memiliki redirect permanen 301 defensif untuk /https:/res.cloudinary.com/:path*', async () => {
+      const redirects = await nextConfig.redirects!()
+      const rule = redirects.find((r) => r.source === '/https\\:/res.cloudinary.com/:path*')
+      expect(rule).toBeDefined()
+      expect(rule?.destination).toBe('https://res.cloudinary.com/:path*')
+      expect(rule?.permanent).toBe(true)
     })
   })
 })
