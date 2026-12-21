@@ -10,6 +10,7 @@ import {
   ShoppingBag,
   ShieldCheck,
   BookOpen,
+  Fish,
 } from 'lucide-react'
 import { getArtikelTerbaru } from '@/lib/db/artikel'
 import { formatTanggal } from '@/lib/utils'
@@ -84,19 +85,19 @@ function ArticlesSection({ articles }: { articles: Artikel[] }) {
         </div>
 
         {/* Navigasi Hub Kategori (Crawlable Internal Links) */}
-        <div className="mt-8 flex flex-wrap gap-2.5">
+        <ul className="mt-8 flex flex-wrap gap-2.5">
           {KATEGORI_LIST.map((kat) => (
-            <Link
-              key={kat.slug}
-              href={`/kategori/${kat.slug}`}
-              prefetch={false}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold text-primary transition-colors hover:border-aqua hover:text-accent"
-            >
-              <span aria-hidden="true">{kat.icon}</span>
-              <span>{kat.nama}</span>
-            </Link>
+            <li key={kat.slug}>
+              <Link
+                href={`/kategori/${kat.slug}`}
+                prefetch={false}
+                className="inline-flex items-center rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold text-primary transition-colors hover:border-aqua hover:text-accent"
+              >
+                {kat.nama}
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
 
         <div className="mt-10 grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
           {articles.slice(0, 9).map((artikel) => {
@@ -105,7 +106,7 @@ function ArticlesSection({ articles }: { articles: Artikel[] }) {
             const kategoriHref = kategoriSlug ? `/kategori/${kategoriSlug}` : '/artikel'
 
             return (
-              <div
+              <article
                 key={artikel.slug}
                 className="group flex flex-col overflow-hidden rounded-2xl bg-card shadow-card transition-all duration-300 hover:-translate-y-1.5 hover:shadow-card-hover"
               >
@@ -124,7 +125,9 @@ function ArticlesSection({ articles }: { articles: Artikel[] }) {
                         className="object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     ) : (
-                      <div className="flex h-full items-center justify-center text-4xl opacity-20">🐟</div>
+                      <div className="flex h-full items-center justify-center">
+                        <Fish className="h-10 w-10 text-muted-foreground/40" aria-hidden="true" />
+                      </div>
                     )}
                   </Link>
                   <Link
@@ -164,11 +167,11 @@ function ArticlesSection({ articles }: { articles: Artikel[] }) {
                       prefetch={false}
                       className="font-semibold text-accent hover:underline"
                     >
-                      Baca →
+                      Baca<span className="sr-only"> {artikel.judul}</span> →
                     </Link>
                   </div>
                 </div>
-              </div>
+              </article>
             )
           })}
         </div>
@@ -261,11 +264,11 @@ export default async function HomePage() {
   const artikelTerbaru = await getArtikelTerbaru(9)
 
   return (
-    <main className="min-h-screen bg-background">
+    <div className="bg-background">
       <Hero />
       <ArticlesSection articles={artikelTerbaru} />
       <Programs />
       <CtaBand />
-    </main>
+    </div>
   )
 }
