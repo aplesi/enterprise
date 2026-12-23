@@ -49,7 +49,7 @@ export default function KontakPage() {
 
       <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
-          <ShieldCheck className="h-6 w-6 text-green-600 mb-3" />
+          <ShieldCheck className="h-6 w-6 text-accent mb-3" aria-hidden="true" />
           <h2 className="text-base font-bold text-gray-900 mb-2">Kebijakan Koreksi Konten Teknis</h2>
           <p className="text-sm text-gray-600 leading-relaxed">
             Menemukan kekeliruan rumus FCR/BEP, parameter kualitas air, atau rujukan SNI/KKP pada artikel kami? Kirimkan URL artikel beserta catatan perbaikannya ke <strong>admin@aplesi.my.id</strong> dengan subjek <em>[Koreksi Artikel]</em>. Redaksi akan memverifikasi dan menindaklanjuti dalam 2–3 hari kerja.
@@ -57,19 +57,19 @@ export default function KontakPage() {
         </div>
 
         <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
-          <Users className="h-6 w-6 text-green-600 mb-3" />
+          <Users className="h-6 w-6 text-accent mb-3" aria-hidden="true" />
           <h2 className="text-base font-bold text-gray-900 mb-2">Tim Redaksi APLESI</h2>
           <p className="text-sm text-gray-600 leading-relaxed mb-3">
             Dikelola oleh meja redaksi <strong>Asosiasi Pembudidaya Ikan Seluruh Indonesia (APLESI)</strong> — portal edukasi akuakultur di Indonesia.
           </p>
           <div className="flex flex-wrap gap-2 text-xs font-semibold">
-            <Link href="/penulis/andi" className="px-2.5 py-1 rounded-full bg-green-50 text-green-700 hover:bg-green-100">
+            <Link href="/penulis/andi" prefetch={false} className="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-[#0e7490] hover:bg-sky-100 transition-colors">
               Andi (Pembenihan)
             </Link>
-            <Link href="/penulis/bujang" className="px-2.5 py-1 rounded-full bg-green-50 text-green-700 hover:bg-green-100">
+            <Link href="/penulis/bujang" prefetch={false} className="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-[#0e7490] hover:bg-sky-100 transition-colors">
               Bujang (Pakan &amp; Bioflok)
             </Link>
-            <Link href="/penulis/dian" className="px-2.5 py-1 rounded-full bg-green-50 text-green-700 hover:bg-green-100">
+            <Link href="/penulis/dian" prefetch={false} className="px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-[#0e7490] hover:bg-sky-100 transition-colors">
               Dian (Agribisnis &amp; Panen)
             </Link>
           </div>

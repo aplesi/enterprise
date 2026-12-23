@@ -2,10 +2,11 @@
 
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import Image from 'next/image'
+import { Search } from 'lucide-react'
 import { searchArtikel } from '@/lib/db/artikel'
 import { formatTanggal } from '@/lib/utils'
 import { CariSearchBar } from '@/components/blog/CariSearchBar'
+import { ArticleImageWithFallback } from '@/components/blog/ArticleImageWithFallback'
 
 
 export const metadata: Metadata = {
@@ -43,8 +44,8 @@ export default async function CariPage({
 
           {hasil.length === 0 ? (
             <div className="text-center py-16">
-              <div className="text-4xl mb-3">🔍</div>
-              <h2 className="text-lg font-semibold text-gray-700 mb-2">
+              <Search className="mx-auto mb-3 h-10 w-10 text-muted-foreground/50" aria-hidden="true" />
+              <h2 className="text-lg font-semibold text-[#0a1628] mb-2">
                 Artikel tidak ditemukan
               </h2>
               <p className="text-sm text-gray-500 mb-5">
@@ -55,7 +56,8 @@ export default async function CariPage({
                   <Link
                     key={saran}
                     href={`/cari?q=${encodeURIComponent(saran)}`}
-                    className="badge-green px-3 py-1.5 text-xs hover:bg-green-200 transition-colors"
+                    prefetch={false}
+                    className="rounded-full border border-border bg-white px-3.5 py-1.5 text-xs font-medium text-[#1a2f4d] hover:border-[#0e7490] hover:text-[#0e7490] transition-colors"
                   >
                     {saran}
                   </Link>
@@ -68,23 +70,26 @@ export default async function CariPage({
                 <Link
                   key={artikel.slug}
                   href={`/artikel/${artikel.slug}`}
-                  className="flex gap-4 p-4 bg-white border border-gray-200 rounded-xl hover:shadow-md hover:border-green-300 transition-all group"
+                  prefetch={false}
+                  className="flex gap-4 p-4 bg-white border border-border rounded-xl hover:shadow-md hover:border-[#0e7490]/40 transition-all group"
                 >
                   {artikel.gambar && (
-                    <div className="relative w-20 h-20 flex-shrink-0 rounded-lg overflow-hidden bg-gray-100">
-                      <Image
-                        src={artikel.gambar}
-                        alt={artikel.judul}
-                        fill
-                        className="object-cover group-hover:scale-105 transition-transform"
-                      />
-                    </div>
+                    <ArticleImageWithFallback
+                      src={artikel.gambar}
+                      alt={artikel.judul}
+                      judul={artikel.judul}
+                      kategori={artikel.kategori}
+                      variant="sidebar"
+                      className="w-20 h-20"
+                    />
                   )}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="badge-green text-xs">{artikel.kategori}</span>
+                      <span className="inline-flex items-center rounded-full bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-[11px] font-semibold text-[#0e7490]">
+                        {artikel.kategori}
+                      </span>
                     </div>
-                    <h2 className="text-sm font-semibold text-gray-900 group-hover:text-green-600 transition-colors mb-1 line-clamp-1">
+                    <h2 className="text-sm font-semibold text-[#0a1628] group-hover:text-accent transition-colors mb-1 line-clamp-1">
                       {highlight(artikel.judul, query)}
                     </h2>
                     <p className="text-xs text-gray-500 line-clamp-2">
@@ -116,9 +121,11 @@ export default async function CariPage({
               <Link
                 key={topik}
                 href={`/cari?q=${encodeURIComponent(topik)}`}
-                className="px-3 py-1.5 bg-gray-100 hover:bg-green-100 hover:text-green-700 text-gray-700 rounded-full text-xs transition-colors"
+                prefetch={false}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white border border-border hover:border-[#0e7490] hover:text-[#0e7490] text-[#1a2f4d] rounded-full text-xs font-medium transition-colors"
               >
-                🔍 {topik}
+                <Search className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+                {topik}
               </Link>
             ))}
           </div>

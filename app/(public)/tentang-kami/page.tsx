@@ -42,11 +42,11 @@ export default function TentangKamiPage() {
         {editorManusia.map((editor) => (
           <div key={editor.slug} className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm flex flex-col justify-between">
             <div>
-              <div className="w-11 h-11 rounded-full bg-green-100 text-green-800 font-bold text-lg flex items-center justify-center mb-3">
+              <div className="w-11 h-11 rounded-full bg-sky-100 text-[#0e7490] font-bold text-lg flex items-center justify-center mb-3">
                 {editor.nama.charAt(0)}
               </div>
-              <h3 className="text-base font-bold text-gray-900">{editor.nama}</h3>
-              <p className="text-xs font-semibold text-green-700 mt-0.5 mb-2">{editor.spesialisasi}</p>
+              <h3 className="text-base font-bold text-[#0a1628]">{editor.nama}</h3>
+              <p className="text-xs font-semibold text-accent mt-0.5 mb-2">{editor.spesialisasi}</p>
               <p className="text-sm text-gray-600 leading-relaxed">{editor.bio}</p>
             </div>
             <div className="mt-4 pt-3 border-t border-gray-100">

@@ -8,7 +8,7 @@ import { cariKategoriByNama } from '@/config/kategori'
 import { generateMetadata as generateMetadataArtikelList } from '@/app/(public)/artikel/page'
 import { generateMetadata as generateMetadataArtikel } from '@/app/(public)/artikel/[slug]/page'
 import { renderMarkdown, stripBodyH1 } from '@/lib/markdown'
-import { safeJsonLdStringify, sanitizeImageUrl } from '@/lib/utils'
+import { formatTanggal, safeJsonLdStringify, sanitizeImageUrl } from '@/lib/utils'
 import { generateMetadata as generateMetadataKategori } from '@/app/(public)/kategori/[slug]/page'
 import { generateMetadata as generateMetadataPenulis } from '@/app/(public)/penulis/[nama]/page'
 import { GET as getRss } from '@/app/rss.xml/route'
@@ -312,6 +312,47 @@ describe('Technical SEO Indexing & Crawlability Fixes', () => {
       expect(rule).toBeDefined()
       expect(rule?.destination).toBe('https://res.cloudinary.com/:path*')
       expect(rule?.permanent).toBe(true)
+    })
+  })
+
+  describe('8. Category & public card UI regression checks', () => {
+    it('generateMetadata kategori menghasilkan self-referencing canonical untuk pagination', async () => {
+      const page1 = await generateMetadataKategori({ params: Promise.resolve({ slug: 'pembenihan' }) })
+      expect(page1.alternates?.canonical).toBe('https://aplesi.my.id/kategori/pembenihan')
+
+      const page2 = await generateMetadataKategori({
+        params: Promise.resolve({ slug: 'pembenihan' }),
+        searchParams: Promise.resolve({ halaman: '2' }),
+      })
+      expect(page2.alternates?.canonical).toBe('https://aplesi.my.id/kategori/pembenihan?halaman=2')
+      expect(String(page2.title)).toContain('Halaman 2')
+    })
+
+    it('halaman kategori, penulis, artikel detail, dan cari bebas class .card, badge-green, dan hover:text-green-600', () => {
+      const files = [
+        'app/(public)/kategori/[slug]/page.tsx',
+        'app/(public)/penulis/[nama]/page.tsx',
+        'app/(public)/artikel/[slug]/page.tsx',
+        'app/(public)/cari/page.tsx',
+      ]
+      for (const rel of files) {
+        const src = fs.readFileSync(path.join(process.cwd(), rel), 'utf-8')
+        expect(src).not.toMatch(/className="card\b/)
+        expect(src).not.toContain('badge-green')
+        expect(src).not.toContain('hover:text-green-600')
+      }
+
+      const katSrc = fs.readFileSync(path.join(process.cwd(), 'app/(public)/kategori/[slug]/page.tsx'), 'utf-8')
+      expect(katSrc).toContain('text-[17px]')
+      expect(katSrc).toContain('prefetch={false}')
+      expect(katSrc).not.toContain('<main')
+      expect(katSrc).not.toContain('info.icon')
+    })
+
+    it('formatTanggal mengembalikan string kosong secara aman bila tanggal tidak valid', () => {
+      expect(formatTanggal('')).toBe('')
+      expect(formatTanggal('tanggal-tidak-valid')).toBe('')
+      expect(formatTanggal('2026-12-23')).toContain('2026')
     })
   })
 })

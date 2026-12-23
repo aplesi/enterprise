@@ -305,6 +305,38 @@
     @apply bg-gradient-to-br from-midnight to-charcoal text-white rounded-3xl p-12;
   }
 
+  /* === Editorial Category / Archive Grid (Subgrid with explicit fallback) === */
+  .editorial-card-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+
+  @media (min-width: 768px) {
+    .editorial-card-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .editorial-card-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .editorial-card {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: auto 1fr auto;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+
+  .pill-wrap {
+    flex-wrap: wrap;
+    flex-wrap: balance;
+  }
+
   /* === Section Layouts === */
   .section-padding {
     @apply py-16 md:py-20 lg:py-24;

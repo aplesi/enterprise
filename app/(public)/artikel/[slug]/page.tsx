@@ -97,14 +97,14 @@ export default async function ArtikelDetailPage({
           <main className="flex-1 min-w-0">
 
             {/* Breadcrumb */}
-            <nav aria-label="breadcrumb" className="flex items-center gap-2 text-sm text-gray-400 mb-6">
-              <Link href="/" className="hover:text-green-600">Beranda</Link>
-              <span>›</span>
-              <Link href={kategoriHref} className="hover:text-green-600">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-gray-500 mb-6">
+              <Link href="/" prefetch={false} className="hover:text-accent transition-colors">Beranda</Link>
+              <span aria-hidden="true">›</span>
+              <Link href={kategoriHref} prefetch={false} className="hover:text-accent transition-colors">
                 {artikel.kategori}
               </Link>
-              <span>›</span>
-              <span className="text-gray-600 line-clamp-1">{artikel.judul}</span>
+              <span aria-hidden="true">›</span>
+              <span className="text-[#0a1628] line-clamp-1">{artikel.judul}</span>
             </nav>
 
             {/* Header Artikel */}
@@ -112,19 +112,20 @@ export default async function ArtikelDetailPage({
               <div className="flex flex-wrap items-center gap-2 mb-3">
                 <Link
                   href={kategoriHref}
-                  className="badge-green hover:bg-green-200 transition-colors"
+                  prefetch={false}
+                  className="inline-flex items-center rounded-full bg-sky-50 border border-sky-200 px-3 py-1 text-xs font-semibold text-[#0e7490] hover:bg-sky-100 transition-colors"
                 >
                   {artikel.kategori}
                 </Link>
-                <time itemProp="dateModified" dateTime={artikel.diperbarui || artikel.tanggal} className="px-3 py-1 bg-green-50 text-green-700 font-medium rounded-full text-xs flex items-center gap-1 border border-green-100">
-                  <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                <time itemProp="dateModified" dateTime={artikel.diperbarui || artikel.tanggal} className="px-3 py-1 bg-slate-50 text-slate-700 font-medium rounded-full text-xs flex items-center gap-1 border border-slate-200">
+                  <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                   Data diperbarui: {formatTanggal(artikel.diperbarui || artikel.tanggal)}
                 </time>
                 <span className="text-gray-300 ml-1">·</span>
-                <span className="text-sm text-gray-400">{(artikel.waktuBaca ?? 0) > 0 ? artikel.waktuBaca : 1} menit baca</span>
+                <span className="text-sm text-gray-500">{(artikel.waktuBaca ?? 0) > 0 ? artikel.waktuBaca : 1} menit baca</span>
               </div>
 
-              <h1 className="text-3xl md:text-4xl font-bold text-gray-900 leading-tight mb-4">
+              <h1 className="text-3xl md:text-4xl font-bold text-[#0a1628] leading-tight mb-4">
                 {artikel.judul}
               </h1>
 
@@ -133,15 +134,16 @@ export default async function ArtikelDetailPage({
               </p>
 
               {/* Meta Info & Tautan Penulis */}
-              <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500 pb-5 border-b border-gray-200">
+              <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500 pb-5 border-b border-border">
                 <Link
                   href={`/penulis/${penulisProfile.slug}`}
+                  prefetch={false}
                   className="flex items-center gap-2 group"
                 >
-                  <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center text-green-700 font-bold text-sm">
+                  <div className="w-8 h-8 bg-sky-100 rounded-full flex items-center justify-center text-[#0e7490] font-bold text-sm">
                     {penulisProfile.nama.charAt(0)}
                   </div>
-                  <span className="font-medium text-gray-800 group-hover:text-green-700 group-hover:underline">
+                  <span className="font-medium text-gray-800 group-hover:text-accent group-hover:underline">
                     {penulisProfile.nama}
                   </span>
                 </Link>
@@ -213,15 +215,15 @@ export default async function ArtikelDetailPage({
               className="mt-10 rounded-xl border border-gray-200 bg-gray-50 p-6"
             >
               <div className="flex flex-col sm:flex-row sm:items-start gap-4">
-                <div className="w-12 h-12 shrink-0 rounded-full bg-green-100 text-green-800 font-black text-lg flex items-center justify-center">
+                <div className="w-12 h-12 shrink-0 rounded-full bg-sky-100 text-[#0e7490] font-black text-lg flex items-center justify-center">
                   {penulisProfile.nama.charAt(0)}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-green-700 mb-0.5">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-accent mb-0.5">
                     Profil Penulis &amp; Peninjau Teknis
                   </div>
-                  <h2 className="text-base font-bold text-gray-900">
-                    <Link href={`/penulis/${penulisProfile.slug}`} className="hover:text-green-700 hover:underline">
+                  <h2 className="text-base font-bold text-[#0a1628]">
+                    <Link href={`/penulis/${penulisProfile.slug}`} prefetch={false} className="hover:text-accent hover:underline">
                       {penulisProfile.nama}
                     </Link>
                   </h2>
@@ -230,7 +232,8 @@ export default async function ArtikelDetailPage({
                   <div className="mt-3 flex flex-wrap items-center gap-4 text-xs">
                     <Link
                       href={`/penulis/${penulisProfile.slug}`}
-                      className="font-semibold text-green-700 hover:underline"
+                      prefetch={false}
+                      className="font-semibold text-accent hover:underline"
                     >
                       Lihat semua panduan {penulisProfile.nama} →
                     </Link>
@@ -246,7 +249,7 @@ export default async function ArtikelDetailPage({
             </section>
 
             {/* Share */}
-            <div className="mt-8 p-5 bg-green-50 rounded-xl border border-green-100">
+            <div className="mt-8 p-5 bg-secondary/60 rounded-xl border border-border">
               <p className="text-sm font-medium text-gray-700 mb-3">
                 Bagikan panduan ini:
               </p>
@@ -275,7 +278,7 @@ export default async function ArtikelDetailPage({
                   <h3 className="font-bold text-gray-900 mb-4 text-sm uppercase tracking-wider">Artikel Terkait</h3>
                   <div className="space-y-4">
                     {artikelTerkait.map((a) => (
-                      <Link key={a.slug} href={`/artikel/${a.slug}`}
+                      <Link key={a.slug} href={`/artikel/${a.slug}`} prefetch={false}
                         className="flex gap-3 group items-center">
                         <ArticleImageWithFallback
                           src={a.gambar}
@@ -285,7 +288,7 @@ export default async function ArtikelDetailPage({
                           variant="sidebar"
                         />
                         <div>
-                          <p className="text-sm text-gray-800 group-hover:text-green-600 transition-colors line-clamp-2 font-medium leading-tight">
+                          <p className="text-sm text-gray-800 group-hover:text-accent transition-colors line-clamp-2 font-medium leading-tight">
                             {a.judul}
                           </p>
                         </div>
@@ -301,7 +304,7 @@ export default async function ArtikelDetailPage({
                 <p className="leading-relaxed">
                   Disusun dan ditinjau oleh tim editor <strong>Asosiasi Pembudidaya Ikan Seluruh Indonesia (APLESI)</strong> mengacu pada prinsip CBIB.
                 </p>
-                <Link href="/kontak" className="inline-block font-semibold text-green-700 hover:underline">
+                <Link href="/kontak" prefetch={false} className="inline-block font-semibold text-accent hover:underline">
                   Ajukan koreksi teknis →
                 </Link>
               </div>
@@ -315,8 +318,11 @@ export default async function ArtikelDetailPage({
             <h2 className="text-xl font-bold text-gray-900 mb-5">Artikel Terkait</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {artikelTerkait.map((a) => (
-                <Link key={a.slug} href={`/artikel/${a.slug}`} className="card">
-                  <div className="relative h-36 bg-gray-100 overflow-hidden rounded-t-xl">
+                <article
+                  key={a.slug}
+                  className="group overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 hover:border-[#0e7490]/40 hover:shadow-md"
+                >
+                  <Link href={`/artikel/${a.slug}`} prefetch={false} className="block">
                     <ArticleImageWithFallback
                       src={a.gambar}
                       alt={a.judul}
@@ -324,11 +330,16 @@ export default async function ArtikelDetailPage({
                       kategori={a.kategori}
                       variant="card"
                     />
-                  </div>
-                  <div className="p-3">
-                    <p className="text-sm font-medium text-gray-800 line-clamp-2">{a.judul}</p>
-                  </div>
-                </Link>
+                    <div className="p-3.5">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-accent mb-1">
+                        {a.kategori}
+                      </span>
+                      <p className="text-sm font-semibold text-[#0a1628] group-hover:text-accent transition-colors line-clamp-2">
+                        {a.judul}
+                      </p>
+                    </div>
+                  </Link>
+                </article>
               ))}
             </div>
           </section>

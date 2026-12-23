@@ -17,7 +17,10 @@ export function slugify(text: string): string {
 }
 
 export function formatTanggal(date: string, locale = 'id-ID'): string {
-  return new Date(date).toLocaleDateString(locale, {
+  if (!date || typeof date !== 'string') return ''
+  const parsed = new Date(date)
+  if (Number.isNaN(parsed.getTime())) return ''
+  return parsed.toLocaleDateString(locale, {
     year: 'numeric',
     month: 'long',
     day: 'numeric',

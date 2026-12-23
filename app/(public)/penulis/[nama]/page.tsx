@@ -5,11 +5,11 @@
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import Image from 'next/image'
 import { getArtikelByPenulis } from '@/lib/db/artikel'
-import { formatTanggal } from '@/lib/utils'
+import { formatTanggal, safeJsonLdStringify } from '@/lib/utils'
 import { siteConfig } from '@/config/site'
 import { PENULIS_BY_SLUG, PENULIS_LIST } from '@/config/penulis'
+import { ArticleImageWithFallback } from '@/components/blog/ArticleImageWithFallback'
 
 export const revalidate = 300 // cache 5 menit
 export const dynamicParams = false // Pastikan slug penulis tak dikenal langsung HTTP 404 (anti Soft-404)
@@ -57,7 +57,7 @@ export default async function PenulisPage({
 
   const schemaJsonLd =
     info.tipe === 'Person'
-      ? JSON.stringify({
+      ? safeJsonLdStringify({
           '@context': 'https://schema.org',
           '@type': 'Person',
           name: info.nama,
@@ -76,7 +76,7 @@ export default async function PenulisPage({
             url: siteConfig.url,
           },
         })
-      : JSON.stringify({
+      : safeJsonLdStringify({
           '@context': 'https://schema.org',
           '@type': 'Organization',
           name: info.nama,
@@ -94,23 +94,23 @@ export default async function PenulisPage({
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: schemaJsonLd }} />
 
       <div className="max-w-4xl mx-auto px-4 py-10">
-        <nav aria-label="breadcrumb" className="flex items-center gap-2 text-sm text-gray-400 mb-6">
-          <Link href="/" className="hover:text-green-600">Beranda</Link>
-          <span>›</span>
-          <Link href="/tentang-kami" className="hover:text-green-600">Tim Redaksi</Link>
-          <span>›</span>
-          <span className="text-gray-600">{info.nama}</span>
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-gray-500 mb-6">
+          <Link href="/" prefetch={false} className="hover:text-accent transition-colors">Beranda</Link>
+          <span aria-hidden="true">›</span>
+          <Link href="/tentang-kami" prefetch={false} className="hover:text-accent transition-colors">Tim Redaksi</Link>
+          <span aria-hidden="true">›</span>
+          <span className="text-[#0a1628] font-medium">{info.nama}</span>
         </nav>
 
-        <header className="mb-8 pb-8 border-b border-gray-200">
+        <header className="mb-8 pb-8 border-b border-border">
           <div className="flex items-start gap-4 mb-4">
-            <div className="w-14 h-14 shrink-0 rounded-full bg-green-100 text-green-800 font-black text-2xl flex items-center justify-center">
+            <div className="w-14 h-14 shrink-0 rounded-full bg-sky-100 text-[#0e7490] font-black text-2xl flex items-center justify-center">
               {info.nama.charAt(0)}
             </div>
             <div>
-              <h1 className="text-3xl font-bold text-gray-900">{info.nama}</h1>
-              <p className="text-green-700 font-medium mt-0.5">{info.peran}</p>
-              <p className="text-xs text-gray-500 mt-1">Spesialisasi: {info.spesialisasi}</p>
+              <h1 className="text-3xl font-black tracking-tight text-[#0a1628]">{info.nama}</h1>
+              <p className="text-accent font-semibold mt-0.5">{info.peran}</p>
+              <p className="text-xs text-muted-foreground mt-1">Spesialisasi: {info.spesialisasi}</p>
             </div>
           </div>
 
@@ -119,7 +119,7 @@ export default async function PenulisPage({
           <ul className="mt-5 space-y-2">
             {info.kredensial.map((k, i) => (
               <li key={i} className="flex items-start gap-2 text-sm text-gray-600">
-                <span className="text-green-600 mt-0.5">✓</span>
+                <span className="text-accent mt-0.5" aria-hidden="true">✓</span>
                 <span>{k}</span>
               </li>
             ))}
@@ -127,12 +127,12 @@ export default async function PenulisPage({
         </header>
 
         <section>
-          <h2 className="text-xl font-semibold text-gray-900 mb-5">
+          <h2 className="text-xl font-bold text-[#0a1628] mb-5">
             Panduan oleh {info.nama} ({totalArtikel})
           </h2>
 
           {artikelTampil.length === 0 ? (
-            <div className="rounded-xl border border-gray-200 bg-gray-50 p-6 text-sm text-gray-600">
+            <div className="rounded-xl border border-border bg-secondary/40 p-6 text-sm text-gray-600">
               <p className="mb-3">
                 Artikel terbaru APLESI kini ditulis dan ditinjau langsung oleh editor teknis kami secara individual untuk menjaga transparansi E-E-A-T:
               </p>
@@ -141,7 +141,8 @@ export default async function PenulisPage({
                   <Link
                     key={e.slug}
                     href={`/penulis/${e.slug}`}
-                    className="inline-flex items-center rounded-lg bg-white border border-gray-200 px-3 py-1.5 font-semibold text-green-700 hover:border-green-400"
+                    prefetch={false}
+                    className="inline-flex items-center rounded-lg bg-white border border-border px-3 py-1.5 font-semibold text-accent hover:border-[#0e7490]/50 transition-colors"
                   >
                     {e.nama} — {e.spesialisasi}
                   </Link>
@@ -152,30 +153,39 @@ export default async function PenulisPage({
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {artikelTampil.map((artikel) => (
-                  <Link key={artikel.slug} href={`/artikel/${artikel.slug}`} className="card group overflow-hidden">
-                    <div className="relative h-44 bg-gray-100">
-                      {artikel.gambar && (
-                        <Image
-                          src={artikel.gambar}
-                          alt={artikel.judul}
-                          fill
-                          className="object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
-                      )}
-                    </div>
-                    <div className="p-4">
-                      <span className="inline-block text-[11px] font-semibold uppercase tracking-wider text-green-700 mb-1">
+                  <article
+                    key={artikel.slug}
+                    className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0e7490]/40 hover:shadow-md"
+                  >
+                    <Link
+                      href={`/artikel/${artikel.slug}`}
+                      prefetch={false}
+                      aria-label={artikel.judul}
+                      className="block overflow-hidden bg-secondary"
+                    >
+                      <ArticleImageWithFallback
+                        src={artikel.gambar}
+                        alt={artikel.judul}
+                        judul={artikel.judul}
+                        kategori={artikel.kategori}
+                        variant="card"
+                      />
+                    </Link>
+                    <div className="flex flex-1 flex-col p-5">
+                      <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-accent mb-1.5">
                         {artikel.kategori}
                       </span>
-                      <h3 className="font-semibold text-gray-900 mb-2 line-clamp-2 group-hover:text-green-600 transition-colors">
-                        {artikel.judul}
+                      <h3 className="text-[17px] font-bold leading-snug text-[#0a1628] mb-2 line-clamp-2 group-hover:text-accent transition-colors">
+                        <Link href={`/artikel/${artikel.slug}`} prefetch={false} className="hover:underline">
+                          {artikel.judul}
+                        </Link>
                       </h3>
-                      <div className="flex items-center justify-between text-xs text-gray-400">
+                      <div className="mt-auto pt-3 flex items-center justify-between border-t border-border/60 text-xs text-muted-foreground">
                         <span>{formatTanggal(artikel.tanggal)}</span>
                         <span>{artikel.waktuBaca && artikel.waktuBaca > 0 ? artikel.waktuBaca : 5} mnt baca</span>
                       </div>
                     </div>
-                  </Link>
+                  </article>
                 ))}
               </div>
 
@@ -214,9 +224,9 @@ export default async function PenulisPage({
                 <Link
                   key={e.slug}
                   href={`/penulis/${e.slug}`}
-                  className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 hover:border-green-400 transition-colors"
+                  className="flex items-center gap-3 rounded-xl border border-border bg-white p-4 hover:border-[#0e7490]/50 transition-colors"
                 >
-                  <div className="w-10 h-10 shrink-0 rounded-full bg-green-100 text-green-800 font-bold flex items-center justify-center">
+                  <div className="w-10 h-10 shrink-0 rounded-full bg-sky-100 text-[#0e7490] font-bold flex items-center justify-center">
                     {e.nama.charAt(0)}
                   </div>
                   <div className="min-w-0">
